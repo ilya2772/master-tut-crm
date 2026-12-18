@@ -1,3 +1,4 @@
+import { initPanels } from "./panels.js?v=layout1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -218,10 +219,11 @@ async function show() {
       if (+qty.value < +qty.min) qty.value = qty.min;
     });
   }
+  initPanels();
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=reports3"),
+      (x) => import("./" + x + ".js?v=layout1"),
     ),
   );
   if (location.hash)
@@ -265,6 +267,8 @@ async function submit(e) {
   const form = e.target,
     f = Object.fromEntries(new FormData(form, e.submitter));
   if (form.method === "get") {
+    if (document.querySelector("main").dataset.panel)
+      f.panel = document.querySelector("main").dataset.panel;
     location.assign(route(path + "?" + new URLSearchParams(f)));
     return;
   }
@@ -332,7 +336,21 @@ async function submit(e) {
     }
     if (user && !d.active) logout();
     else await save(d);
-    location.assign(route(to));
+    const dest = new URL(route(to), location.href);
+    const panel = {
+      sell: "history",
+      return: "history",
+      unmet: "unmet",
+      reserve: "parts",
+      release: "parts",
+      install: "parts",
+      pay: "pay",
+      note: "history",
+      cash: "history",
+      import: f.kind === "sales" ? "sales" : "items",
+    }[f.action];
+    if (panel) dest.searchParams.set("panel", panel);
+    location.assign(dest);
   } catch (err) {
     busy = false;
     alert(err.message);
