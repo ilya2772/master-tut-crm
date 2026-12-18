@@ -509,17 +509,22 @@
     padding-block: 6px;
   }
 }
-@media (max-width: 410px) {
-  .compact-page
-    .page-tools:has(select)
-    button:is([aria-label="В начало"], [aria-label="В конец"]) {
-    display: none;
-  }
-}
 @media (max-width: 600px) {
   #workspace .page-tools label select {
     width: 78px;
     min-width: 0;
     padding-inline: 5px;
+  }
+}
+@media (max-width: 410px) {
+  #workspace
+    .page-tools:not(.page-bottom)
+    button:is([aria-label="В начало"], [aria-label="В конец"]) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  #workspace .page-bottom span {
+    min-width: 0;
   }
 }
