@@ -231,6 +231,24 @@ export function initPanels() {
   document.fonts.ready.then(schedule);
   update();
 }
+function rowPicker(box, key, reset) {
+  const label = document.createElement("label");
+  label.innerHTML =
+    'На странице<select aria-label="Строк на странице"><option value="0">Авто</option><option>5</option><option>10</option><option>25</option><option>50</option></select>';
+  box.prepend(label);
+  const select = label.querySelector("select");
+  try {
+    select.value = localStorage.getItem(key) || "0";
+  } catch {}
+  if (!select.value) select.value = "0";
+  select.onchange = () => {
+    try {
+      localStorage.setItem(key, select.value);
+    } catch {}
+    reset();
+  };
+  return select;
+}
 function paginate(t) {
   const rows = [...t.tBodies[0].rows];
   if (!rows.length) return;
@@ -245,34 +263,24 @@ function paginate(t) {
     '<button type="button" aria-label="В начало">«</button><button type="button" aria-label="Назад">‹</button><span aria-live="polite"></span><button type="button" aria-label="Далее">›</button><button type="button" aria-label="В конец">»</button>';
   t.before(box);
   const [first, back, next, last] = box.querySelectorAll("button");
-  const products = t.closest("#panel-items, #panel-balance");
-  let size = 0;
-  if (products) {
-    const key = "mt.products.rows";
-    const label = document.createElement("label");
-    label.innerHTML =
-      'На странице<select aria-label="Товаров на странице"><option value="0">Авто</option><option>5</option><option>10</option><option>25</option><option>50</option></select>';
-    box.prepend(label);
-    const select = label.querySelector("select");
-    try {
-      select.value = localStorage.getItem(key) || "0";
-    } catch {}
-    if (!select.value) select.value = "0";
-    size = Number(select.value);
-    select.onchange = () => {
-      size = Number(select.value);
-      try {
-        localStorage.setItem(key, select.value);
-      } catch {}
-      paint(0);
-    };
-  }
+  const panel = t.closest(".page-panel") || main;
+  const key =
+    t.closest("#panel-items, #panel-balance") &&
+    ["/goods", "/stock"].includes(path)
+      ? "mt.products.rows"
+      : "mt.rows." +
+        path +
+        "." +
+        panel.id +
+        "." +
+        [...panel.querySelectorAll("table")].indexOf(t);
+  const picker = rowPicker(box, key, () => paint(0));
   let start = 0,
     end = 0;
   function paint(anchor = start, reverse = false) {
     if (!t.getClientRects().length) return;
     for (let i = start; i < end; i++) rows[i].classList.add("outside-page");
-    box.hidden = false;
+    const size = Number(picker.value);
     if (size) {
       const index = reverse ? anchor - 1 : anchor;
       start = Math.floor(index / size) * size;
@@ -303,7 +311,6 @@ function paginate(t) {
     next.disabled = last.disabled = end === rows.length;
     box.querySelector("span").textContent =
       start + 1 + "–" + end + " из " + rows.length;
-    box.hidden = !products && start === 0 && end === rows.length;
   }
   t.addEventListener(
     "toggle",
@@ -332,18 +339,25 @@ function saleLines() {
   lines.before(controls);
   const [back, next] = controls.querySelectorAll("button");
   let index = 0;
+  const picker = rowPicker(controls, "mt.rows.saleLines", () => {
+    index = 0;
+    paint();
+  });
   function paint() {
     const n = lines.children.length;
     const size =
-      innerWidth <= 850 ? 1 : Math.max(1, Math.floor((innerHeight - 470) / 88));
+      Number(picker.value) ||
+      (innerWidth <= 850
+        ? 1
+        : Math.max(1, Math.floor((innerHeight - 470) / 88)));
     const start = Math.floor(Math.min(index, n - 1) / size) * size;
     const end = Math.min(n, start + size);
     Array.from(lines.children).forEach(
       (el, i) => (el.hidden = i < start || i >= end),
     );
-    controls.hidden = n <= size;
+    controls.hidden = n <= 1;
     controls.querySelector("span").textContent =
-      "Позиции " + (start + 1) + "–" + end + " из " + n;
+      start + 1 + "–" + end + " из " + n;
     back.disabled = !start;
     next.disabled = end === n;
     back.onclick = () => {

@@ -1,5 +1,5 @@
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=rows1";
+import { initPanels } from "./panels.js?v=rows2";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -224,7 +224,7 @@ async function show() {
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=rows1"),
+      (x) => import("./" + x + ".js?v=rows2"),
     ),
   );
   phoneLayout(path);
