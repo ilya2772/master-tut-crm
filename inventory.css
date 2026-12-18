@@ -1,0 +1,138 @@
+.invForm,
+.invLine {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.invForm > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.invForm label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: #526478;
+  max-width: 100%;
+  min-width: 0;
+}
+.invForm select,
+.invForm input {
+  color: #102238;
+  max-width: 100%;
+  min-width: 0;
+}
+.invForm input[type="number"] {
+  width: 105px;
+}
+.invMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #dbe3eb;
+  background: white;
+  border-radius: 6px;
+  margin: 18px 0;
+}
+.invMetrics > div {
+  padding: 18px;
+  border-right: 1px solid #dbe3eb;
+}
+.invMetrics small,
+.inv small {
+  display: block;
+  color: #526478;
+}
+.invMetrics strong {
+  display: block;
+  font-size: clamp(18px, 1.7vw, 28px);
+  margin-top: 5px;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.invMetrics > div:last-child {
+  background: #14395b;
+  color: white;
+}
+.invMetrics > div:last-child small {
+  color: #daeaff;
+}
+.invLink {
+  font-weight: 650;
+  color: #135b94;
+}
+.invUp {
+  color: #08704c;
+}
+.invDown {
+  color: #b31520;
+}
+.invGraph {
+  width: 100%;
+  height: 130px;
+}
+.invLines {
+  flex-basis: 100%;
+}
+.invLine {
+  margin: 0 0 8px;
+}
+.inv table {
+  font-variant-numeric: tabular-nums;
+}
+.inv td:has(.invForm) {
+  overflow: visible;
+}
+@media (max-width: 850px) {
+  .invMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .invMetrics > div {
+    padding: 10px;
+  }
+  .invForm {
+    gap: 7px;
+  }
+  .invForm label {
+    flex: 1 1 124px;
+  }
+  .invLine label:first-child {
+    flex-basis: 100%;
+  }
+  .inv td:has(details[open]) {
+    grid-column: 1/-1;
+  }
+}
+.invAction {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+  z-index: 2;
+  border-top: 1px solid #dbe3eb;
+}
+.inv input.invCheck {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: #14395b;
+  vertical-align: middle;
+}
+@media (max-width: 600px) {
+  .invAction small {
+    display: none;
+  }
+}
+.partThumb,.marketInfo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere;white-space:normal}
+.partThumb{margin-top:7px;font-size:13px;font-weight:600;color:#14395b}
+.partThumb small{display:block;color:#526478;font-weight:500;margin-top:4px}
+.partThumb img,.marketInfo img{width:64px;height:64px;object-fit:contain;background:white;border:1px solid #dbe3eb;border-radius:6px}
+.marketInfo{gap:20px;padding:14px 0;border-bottom:1px solid #dbe3eb}
+.marketInfo img{width:200px;height:180px;cursor:zoom-in}
+.marketInfo div{flex:1 1 270px;min-width:0}
+.marketInfo h3,.marketInfo p{margin:8px 0}
