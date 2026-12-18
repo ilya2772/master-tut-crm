@@ -260,6 +260,7 @@ export function paginate(list, key) {
   } catch {}
   if (!picker.value) picker.value = "10";
   let page = 0;
+  const narrow = matchMedia("(max-width: 600px)");
   const bars = [top, bottom].map((bar) => {
     const [first, back, next, last] = bar.querySelectorAll("button");
     const range = bar.querySelector("span");
@@ -273,7 +274,54 @@ export function paginate(list, key) {
     back.onclick = () => go(page - 1);
     next.onclick = () => go(page + 1);
     last.onclick = () => go(Infinity);
-    return { first, back, next, last, range };
+    const numbers = document.createElement("div");
+    numbers.className = "page-numbers";
+    numbers.setAttribute("role", "group");
+    numbers.setAttribute(
+      "aria-label",
+      bar === top ? "Страницы над списком" : "Страницы под списком",
+    );
+    range.after(numbers);
+    const jump = document.createElement("select");
+    jump.setAttribute("aria-label", "Перейти на страницу");
+    jump.onchange = () => go(Number(jump.value) - 1);
+    numbers.append(jump);
+    const buttons = Array.from({ length: 5 }, () => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.onclick = () => go(Number(button.value) - 1);
+      jump.before(button);
+      return button;
+    });
+    function updateNumbers(total) {
+      numbers.hidden = total <= 1;
+      const limit = narrow.matches ? 3 : 5;
+      const offset = Math.max(
+        0,
+        Math.min(page - Math.floor(limit / 2), total - limit),
+      );
+      buttons.forEach((button, i) => {
+        const number = offset + i + 1;
+        button.hidden = i >= limit || number > total;
+        button.value = button.textContent = String(number);
+        button.setAttribute("aria-label", "Страница " + number);
+        if (number === page + 1) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+      jump.hidden = total <= limit;
+      if (!jump.hidden) {
+        if (jump.length !== total) {
+          jump.replaceChildren(
+            ...Array.from(
+              { length: total },
+              (_, i) => new Option(i + 1 + " из " + total, String(i + 1)),
+            ),
+          );
+        }
+        jump.value = String(page + 1);
+      }
+    }
+    return { first, back, next, last, range, updateNumbers };
   });
   function paint() {
     const size = Number(picker.value);
@@ -289,12 +337,14 @@ export function paginate(list, key) {
     });
     top.hidden = sale && n <= 1;
     bottom.hidden = n <= size;
-    for (const { first, back, next, last, range } of bars) {
+    for (const { first, back, next, last, range, updateNumbers } of bars) {
+      updateNumbers(Math.ceil(n / size));
       first.disabled = back.disabled = start === 0;
       next.disabled = last.disabled = end === n;
       range.textContent = start + 1 + "–" + end + " из " + n;
     }
   }
+  narrow.addEventListener("change", paint);
   if (!preferences.has(key)) preferences.set(key, []);
   const group = preferences.get(key);
   group.push((value) => {

@@ -528,3 +528,46 @@
     min-width: 0;
   }
 }
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#workspace .page-numbers button {
+  font-size: 14px;
+  min-width: 36px;
+  width: auto;
+  padding-inline: 6px;
+  font-variant-numeric: tabular-nums;
+}
+#workspace .page-numbers button[aria-current] {
+  background: #14395b;
+  border-color: #14395b;
+  color: white;
+  font-weight: 700;
+}
+#workspace .page-numbers select {
+  width: 126px;
+  min-width: 0;
+  font-size: 14px;
+  padding-inline: 4px;
+  margin: 0;
+}
+@media (max-width: 1120px) {
+  #workspace .page-tools {
+    flex-wrap: wrap;
+  }
+  .page-numbers {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 600px) {
+  #workspace .page-numbers button {
+    min-width: 42px;
+  }
+  #workspace .page-numbers select {
+    max-width: 45%;
+  }
+}
