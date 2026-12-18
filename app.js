@@ -206,6 +206,18 @@ async function show() {
       };
     else if (url.startsWith("/") || url.startsWith("?")) a.href = route(url);
   }
+  if (path === "/purchases") {
+    const order = document.querySelector('form:has(input[value="order"])');
+    const { productId, cost, supplier, qty } = order.elements;
+    productId.required = supplier.required = true;
+    productId.addEventListener("change", () => {
+      const item = db.products.find((p) => p.id === productId.value);
+      supplier.value = item?.supplier || "";
+      cost.value = item ? (item.cost / 100).toFixed(2) : "";
+      qty.step = qty.min = String(item?.pack || 1);
+      if (+qty.value < +qty.min) qty.value = qty.min;
+    });
+  }
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
@@ -221,7 +233,12 @@ async function excel() {
       const s = document.createElement("script");
       s.src = "./exceljs.min.js";
       s.onload = ok;
-      s.onerror = no;
+      s.onerror = () =>
+        no(
+          new Error(
+            "Не удалось загрузить модуль Excel. Проверьте соединение и повторите попытку.",
+          ),
+        );
       document.head.append(s);
     });
 }
@@ -251,6 +268,14 @@ async function submit(e) {
     location.assign(route(path + "?" + new URLSearchParams(f)));
     return;
   }
+  if (
+    ["order", "confirm"].includes(f.action) &&
+    Number(f.cost) === 0 &&
+    !confirm(
+      "Закупочная цена равна нулю. При приёмке деньги не спишутся. Продолжить?",
+    )
+  )
+    return;
   busy = true;
   try {
     const d = structuredClone(db);
