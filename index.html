@@ -622,6 +622,7 @@ body:has(dialog[open]) {
     padding: 4px 0;
   }
 }
+.size{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:6px}.size select{padding:6px 10px;color:#14395b}
 </style><svg style="display:none"><symbol id="brand" viewBox="0 0 46 46">
     <path d="M3 19 20 4q3-2.7 6 0l17 15v20q0 4-4 4H7q-4 0-4-4Z" fill="currentColor"/>
     <path d="M28 13c-5.8-1-10.6 3.9-9.2 9.5L9 32.2l5 5 9.7-9.7A7.8 7.8 0 0 0 33 18l-5.2 5.2-4.9-1.3-1.3-4.2Z" fill="white"/>
@@ -1290,6 +1291,25 @@ const lists = [],
   dialogLists = [],
   positions = new Map();
 let inDialog = false;
+const sizes=[3,5,8,10,20,25,50,100],sizeKey="master-tut-crm.pageSize"
+let pageSize=0,storageUnavailable=false
+try {
+ const stored=Number(localStorage.getItem(sizeKey))
+ if(sizes.includes(stored)) pageSize=stored
+} catch {storageUnavailable=true}
+function changeSize(value){
+ pageSize=Number(value)
+ try{localStorage.setItem(sizeKey,value)}catch{storageUnavailable=true}
+ positions.clear()
+ render()
+ const control=$('#size')
+ control.focus({preventScroll:true})
+ control.scrollIntoView({block:'center'})
+}
+function productTable(h,r){
+ const limit=pageSize||(innerWidth<=850?3:8)
+ return '<label class="size">Строк на странице<select id="size" onchange="changeSize(this.value)">'+[0,...sizes].map(n=>'<option value="'+n+'" '+(n===pageSize?'selected':'')+'>'+(n||'Авто · '+limit)+'</option>').join('')+'</select>'+(storageUnavailable?'Только до перезагрузки':'')+'</label>'+paginate(r,part=>drawTable(h,part),false,limit)
+}
 function paginate(
   items,
   draw,
@@ -1715,7 +1735,7 @@ function ranking() {
         (F.to - F.from + 1) +
         " дн. · Запасы на 18.12 · Закупка по всем каналам за 30 дней</small>" +
         (rows.length
-          ? table(
+          ? productTable(
               [
                 "Товар",
                 head(metrics[m], m),
@@ -2053,7 +2073,7 @@ function analytics() {
           btn("Скачать CSV", "exportOps()"),
       ) +
         (all.length
-          ? table(
+          ? productTable(
               ["Товар", "Дата", "Документ", "Канал", "Шт.", "Выручка"],
               all.map((e) => [
                 product(e.p),
@@ -2114,7 +2134,7 @@ function warehouse() {
       : "") +
     card(
       list.length
-        ? table(
+        ? productTable(
             [
               "Товар",
               "Ячейка",
