@@ -245,35 +245,65 @@ function paginate(t) {
     '<button type="button" aria-label="В начало">«</button><button type="button" aria-label="Назад">‹</button><span aria-live="polite"></span><button type="button" aria-label="Далее">›</button><button type="button" aria-label="В конец">»</button>';
   t.before(box);
   const [first, back, next, last] = box.querySelectorAll("button");
+  const products = t.closest("#panel-items, #panel-balance");
+  let size = 0;
+  if (products) {
+    const key = "mt.products.rows";
+    const label = document.createElement("label");
+    label.innerHTML =
+      'На странице<select aria-label="Товаров на странице"><option value="0">Авто</option><option>5</option><option>10</option><option>25</option><option>50</option></select>';
+    box.prepend(label);
+    const select = label.querySelector("select");
+    try {
+      select.value = localStorage.getItem(key) || "0";
+    } catch {}
+    if (!select.value) select.value = "0";
+    size = Number(select.value);
+    select.onchange = () => {
+      size = Number(select.value);
+      try {
+        localStorage.setItem(key, select.value);
+      } catch {}
+      paint(0);
+    };
+  }
   let start = 0,
     end = 0;
   function paint(anchor = start, reverse = false) {
     if (!t.getClientRects().length) return;
     for (let i = start; i < end; i++) rows[i].classList.add("outside-page");
     box.hidden = false;
-    const available = innerHeight - 12;
-    const limit = Math.max(2, Math.ceil(innerHeight / 24));
-    let low = reverse ? Math.max(0, anchor - limit) : anchor;
-    let high = reverse ? anchor : Math.min(rows.length, anchor + limit);
-    for (let i = low; i < high; i++) rows[i].classList.remove("outside-page");
-    const rects = rows.slice(low, high).map((r) => r.getBoundingClientRect());
-    const space = available - rects[0].top - scrollY - 18;
-    let height = 0,
-      n = 0;
-    for (const rect of reverse ? rects.reverse() : rects) {
-      if (n && height + rect.height > space) break;
-      height += rect.height;
-      n++;
+    if (size) {
+      const index = reverse ? anchor - 1 : anchor;
+      start = Math.floor(index / size) * size;
+      end = Math.min(start + size, rows.length);
+      for (let i = start; i < end; i++)
+        rows[i].classList.remove("outside-page");
+    } else {
+      const available = innerHeight - 12;
+      const limit = Math.max(2, Math.ceil(innerHeight / 24));
+      let low = reverse ? Math.max(0, anchor - limit) : anchor;
+      let high = reverse ? anchor : Math.min(rows.length, anchor + limit);
+      for (let i = low; i < high; i++) rows[i].classList.remove("outside-page");
+      const rects = rows.slice(low, high).map((r) => r.getBoundingClientRect());
+      const space = available - rects[0].top - scrollY - 18;
+      let height = 0,
+        n = 0;
+      for (const rect of reverse ? rects.reverse() : rects) {
+        if (n && height + rect.height > space) break;
+        height += rect.height;
+        n++;
+      }
+      start = reverse ? high - n : low;
+      end = reverse ? high : low + n;
+      for (let i = low; i < high; i++)
+        rows[i].classList.toggle("outside-page", i < start || i >= end);
     }
-    start = reverse ? high - n : low;
-    end = reverse ? high : low + n;
-    for (let i = low; i < high; i++)
-      rows[i].classList.toggle("outside-page", i < start || i >= end);
     first.disabled = back.disabled = start === 0;
     next.disabled = last.disabled = end === rows.length;
     box.querySelector("span").textContent =
       start + 1 + "–" + end + " из " + rows.length;
-    box.hidden = start === 0 && end === rows.length;
+    box.hidden = !products && start === 0 && end === rows.length;
   }
   t.addEventListener(
     "toggle",

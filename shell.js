@@ -87,7 +87,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
   const box = document.createElement("div");
   box.className = "page-tools";
   box.innerHTML =
-    '<label>Лимит строк<select aria-label="Строк на странице"><option value="0">Авто</option>' +
+    '<label>На странице<select aria-label="Строк на странице"><option value="0">Авто</option>' +
     sizes.map((s) => "<option>" + s + "</option>").join("") +
     '</select></label><span aria-live="polite"></span><button type="button" aria-label="Назад">‹</button><button type="button" aria-label="Далее">›</button>';
   t.before(box);
@@ -100,8 +100,9 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
     t.closest("form")?.querySelector(".invAction");
   const fit = analytics || action;
   function measure() {
-    if (!fit || innerWidth <= 850 || !t.getClientRects().length) return;
-    const first = page * Math.min(count || Infinity, capacity);
+    if (count || !fit || innerWidth <= 850 || !t.getClientRects().length)
+      return;
+    const first = page * (count || capacity);
     rows.forEach((row) => row.classList.remove("outside-page"));
     const heights = rows.map((row) => row.getBoundingClientRect().height);
     const space =
@@ -126,7 +127,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
       if (fits) break;
       capacity--;
     }
-    page = Math.floor(first / Math.min(count || Infinity, capacity));
+    page = Math.floor(first / (count || capacity));
     paint();
   }
   if (fit) {
@@ -141,10 +142,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
     });
   }
   function paint(reset) {
-    const size = Math.min(
-      count || Infinity,
-      innerWidth <= 850 ? (fit ? 1 : 3) : capacity,
-    );
+    const size = count || (innerWidth <= 850 ? (fit ? 1 : 3) : capacity);
     if (reset) page = 0;
     page = Math.min(page, Math.ceil(rows.length / size) - 1);
     select.value = String(count);
