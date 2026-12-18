@@ -18,6 +18,62 @@ try {
   count = Number(localStorage.getItem(key));
 } catch {}
 if (!sizes.includes(count)) count = 0;
+const analytics = document.body.dataset.path === "/analytics";
+const measurements = [];
+if (analytics) {
+  const [chart, products] = document.querySelectorAll("main section.inv");
+  const daily = chart.querySelector("details");
+  const months = document.createElement("section");
+  months.className = "card inv";
+  months.append(
+    chart.querySelector("h3"),
+    chart.querySelector(":scope > table"),
+  );
+  const days = document.createElement("section");
+  days.className = "card inv";
+  days.innerHTML = "<h2>Расход по дням</h2>";
+  days.append(daily.querySelector("table"));
+  daily.remove();
+  chart.after(days, months);
+  const panels = [chart, days, months, products];
+  const selector = document.createElement("div");
+  selector.className = "report-switch";
+  selector.setAttribute("role", "group");
+  selector.setAttribute("aria-label", "Вид аналитики");
+  chart.before(selector);
+  const field = document.createElement("input");
+  field.type = "hidden";
+  field.name = "view";
+  document.querySelector("form.invForm").append(field);
+  const names = ["overview", "days", "months", "products"];
+  function openView(index) {
+    panels.forEach((panel, i) => {
+      panel.hidden = i !== index;
+      selector.children[i].setAttribute("aria-pressed", String(i === index));
+    });
+    field.value = names[index];
+    measurements.forEach((fn) => fn());
+  }
+  ["Сводка", "По дням", "По месяцам", "Вклад в выручку"].forEach((label, i) => {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.type = "button";
+    button.onclick = () => {
+      openView(i);
+      const url = new URL(location.href);
+      url.searchParams.set("view", names[i]);
+      history.replaceState(null, "", url);
+    };
+    selector.append(button);
+  });
+  openView(
+    Math.max(
+      0,
+      names.indexOf(new URLSearchParams(location.search).get("view")),
+    ),
+  );
+}
+
 const views = [];
 for (const t of document.querySelectorAll("table:not([data-all])")) {
   const headers = [...t.querySelectorAll("thead th")].map((e) => e.textContent);
@@ -27,7 +83,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
       if (headers[i]) td.dataset.label = headers[i];
     }),
   );
-  if (rows.length <= 3) continue;
+  if (!rows.length || (rows.length <= 3 && !analytics)) continue;
   const box = document.createElement("div");
   box.className = "page-tools";
   box.innerHTML =
@@ -39,11 +95,13 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
     [back, next] = box.querySelectorAll("button");
   let page = 0;
   let capacity = 8;
-  const fit =
+  const action =
     document.body.dataset.path === "/" &&
     t.closest("form")?.querySelector(".invAction");
+  const fit = analytics || action;
   function measure() {
-    if (!fit || count || innerWidth <= 850) return;
+    if (!fit || count || innerWidth <= 850 || !t.getClientRects().length)
+      return;
     const first = page * capacity;
     rows.forEach((row) => row.classList.remove("outside-page"));
     const heights = rows.map((row) => row.getBoundingClientRect().height);
@@ -51,7 +109,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
       innerHeight -
       scrollY -
       rows[0].getBoundingClientRect().top -
-      fit.offsetHeight -
+      (action?.offsetHeight || 0) -
       16;
     // Keep the same page size on pages with longer product names.
     capacity = Math.min(
@@ -73,6 +131,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
     paint();
   }
   if (fit) {
+    measurements.push(measure);
     document.fonts.ready.then(measure);
     window.addEventListener("resize", measure);
     requestAnimationFrame(() => {
@@ -113,7 +172,7 @@ for (const t of document.querySelectorAll("table:not([data-all])")) {
       localStorage.setItem(key, String(count));
     } catch {}
     views.forEach((fn) => fn(true));
-    measure();
+    measurements.forEach((fn) => fn());
   };
   views.push(paint);
   paint();
@@ -126,11 +185,7 @@ if (["/", "/analytics"].includes(document.body.dataset.path)) {
   if (form) {
     const box = document.createElement("details"),
       caption = document.createElement("summary");
-    const compact = matchMedia(
-      document.body.dataset.path === "/"
-        ? "(max-width:850px), (max-height:800px)"
-        : "(max-width:850px)",
-    );
+    const compact = matchMedia("(max-width:850px), (max-height:800px)");
     box.className = "compact-filters";
     const selections = Array.from(form.querySelectorAll("select"))
       .filter((el) => el.value)

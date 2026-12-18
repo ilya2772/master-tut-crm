@@ -221,7 +221,7 @@ async function show() {
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=fit1"),
+      (x) => import("./" + x + ".js?v=reports3"),
     ),
   );
   if (location.hash)
