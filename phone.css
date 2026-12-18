@@ -1,0 +1,511 @@
+.extra-fields {
+  display: contents;
+}
+@media (max-width: 600px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  #top {
+    height: 52px;
+  }
+  #top #menu {
+    min-width: 42px;
+    width: 42px;
+    font-size: 21px;
+  }
+  #top button {
+    min-height: 42px;
+  }
+  #top .mode {
+    padding: 3px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  #rail {
+    top: 52px;
+    width: 100%;
+    padding: 0 10px 8px;
+    overscroll-behavior: contain;
+  }
+  #rail .brand {
+    height: 52px;
+  }
+  #rail nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  #rail nav a,
+  #rail nav a.weekly {
+    min-height: 46px;
+    font-size: 13px;
+    gap: 7px;
+    line-height: 1.22;
+    padding: 6px 8px;
+    margin: 0;
+    border: 1px solid #ffffff24;
+  }
+  #rail nav svg {
+    flex-shrink: 0;
+    width: 17px;
+  }
+  body:has(#rail.open) {
+    overflow: hidden;
+  }
+  #auth {
+    padding: 8px 12px;
+  }
+  #auth .brand {
+    height: 52px;
+    font-size: 24px;
+  }
+  #auth section {
+    padding: 14px;
+    margin: 4px 0;
+  }
+  #auth h1 {
+    font-size: 23px;
+    margin: 10px 0 5px;
+  }
+  #auth label {
+    margin: 8px 0;
+  }
+  #auth p,
+  #auth small {
+    margin: 6px 0;
+    line-height: 1.35;
+  }
+  main {
+    line-height: 1.3;
+  }
+  main h1,
+  .compact-page h1 {
+    font-size: 21px;
+    margin-bottom: 6px;
+  }
+  .compact-page :is(.row, form.invForm, .sr-form) {
+    gap: 6px;
+    margin: 4px 0;
+  }
+  .compact-page :is(form.invForm, .sr-form) label,
+  .invForm label {
+    flex: 1 1 124px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  main :is(input, textarea, select):not([type="hidden"], [type="checkbox"]) {
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px 7px;
+    font-size: 16px;
+    min-height: 40px;
+    line-height: 1.2;
+  }
+  main select {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .compact-page .invForm select,
+  .compact-page .sr-form select {
+    width: 100%;
+    max-width: 100%;
+  }
+  main button,
+  .compact-page button,
+  .compact-page .section-nav button,
+  .report-switch button {
+    min-height: 42px;
+    padding: 6px 9px;
+  }
+  .compact-page .section-nav button {
+    padding: 5px 7px;
+  }
+  .compact-page .page-tools,
+  .page-tools {
+    gap: 4px;
+    justify-content: center;
+    flex-wrap: nowrap;
+  }
+  .page-tools button,
+  .compact-page .page-tools button {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 4px;
+  }
+  .page-tools label {
+    font-size: 0;
+    gap: 0;
+  }
+  .page-tools label select {
+    font-size: 15px;
+    margin: 0;
+  }
+  .page-tools span {
+    white-space: nowrap;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .compact-page .page-tools span {
+    min-width: 90px;
+  }
+  main tr {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  main tr:has(td:nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  main td[data-label]:before {
+    line-height: 1.16;
+    font-size: 12px;
+    margin: 0 0 2px;
+  }
+  main td {
+    overflow-wrap: anywhere;
+  }
+  body[data-path="/goods"] #panel-items td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  #panel-items .partThumb {
+    margin-top: 3px;
+    gap: 6px;
+  }
+  #panel-items .partThumb img {
+    width: 40px;
+    height: 40px;
+  }
+  .compact-page .invLine {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: end;
+  }
+  .compact-page .invLine label:last-child {
+    max-width: 84px;
+  }
+  .compact-page .invLine label:first-child {
+    flex: 1 1 auto;
+  }
+  .compact-page
+    form.invForm:has(input[value="order"])
+    label:has(select[name="productId"]) {
+    flex-basis: 100%;
+  }
+  .compact-page
+    :is(#panel-items, #panel-history, main)
+    > form.invForm:not([method])
+    label {
+    flex: 1 1 100px;
+  }
+  .compact-page form:not([method]).invForm a {
+    font-size: 13px;
+  }
+  .compact-page form:not([method]).invForm label input {
+    margin-top: 0;
+  }
+  .compact-page .sr-form input,
+  .compact-page .sr-form select {
+    margin-top: 2px;
+  }
+  .phone-fold {
+    flex-basis: 100%;
+    width: 100%;
+    margin: 3px 0;
+  }
+  .phone-fold summary,
+  .compact-filters > summary {
+    cursor: pointer;
+    line-height: 1.25;
+    padding: 10px 6px;
+    font-size: 13px;
+    color: #175384;
+  }
+  .phone-fold .extra-fields {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #workspace .compact-filters > summary {
+    padding: 10px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .invAction {
+    justify-content: space-between;
+  }
+  .invAction a {
+    font-size: 13px;
+  }
+  .invAction button {
+    font-size: 13px;
+  }
+  .inv input.invCheck {
+    width: 23px;
+    height: 23px;
+    margin: 0 6px 0 0;
+  }
+  .compact-page .marketInfo {
+    gap: 5px;
+  }
+  .compact-page .marketInfo img {
+    width: 72px;
+    height: 72px;
+  }
+  .compact-page .marketInfo h3 {
+    margin: 3px 0;
+  }
+  .compact-page .marketInfo div {
+    flex-basis: 165px;
+  }
+  .compact-page .sr-card summary {
+    padding: 10px 0;
+  }
+  .compact-page .section-nav {
+    margin: 4px 0 6px;
+  }
+  .compact-page :is(section, .card) {
+    padding: 8px;
+  }
+  .compact-page :is(h2, h3),
+  main section h2 {
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .compact-page form.invForm label:has(select) {
+    overflow-wrap: anywhere;
+  }
+  .compact-page .grid {
+    gap: 4px;
+  }
+  .compact-page .grid article {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .compact-page .grid h2 {
+    font-size: 14px;
+    margin: 0;
+  }
+  main tr td:first-child:before {
+    display: none;
+  }
+  body[data-path="/weekly"] main section p {
+    font-size: 13px;
+  }
+  main details[open] summary {
+    color: #14395b;
+  }
+}
+@media (max-width: 600px) {
+  #workspace .compact-page :is(input:not([type="hidden"]), select),
+  #workspace .page-tools select {
+    height: 42px;
+  }
+  #workspace .compact-page input[type="file"] {
+    height: auto;
+  }
+  #workspace .compact-page select {
+    padding-block: 3px;
+  }
+  #workspace .compact-page .invForm label:has(select[name="supplier"]) {
+    flex-basis: 100%;
+  }
+  #workspace
+    .compact-page
+    .invForm:has(input[value="goods"])
+    label:has(select[name="supplier"]) {
+    flex-basis: 124px;
+  }
+  body[data-path="/analytics"] main tr:has(td:nth-child(6)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body[data-path="/analytics"] main tr td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  body[data-path="/analytics"] main tr td:nth-child(2):before {
+    display: inline;
+    margin-right: 6px;
+  }
+  body[data-path="/sales"] #panel-history tr td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  body[data-path="/sales"] #panel-history tr td:nth-child(2):before {
+    display: none;
+  }
+  body[data-path="/sales"] #panel-history tr td:first-child small {
+    display: inline;
+    margin-left: 10px;
+  }
+  body[data-path="/sales"] #panel-history tr td:nth-child(6) {
+    grid-column: span 2;
+  }
+  body[data-path="/sales"] #panel-history tr td:last-child:has(summary):before {
+    display: none;
+  }
+  body[data-path="/sales"] #panel-history details summary {
+    padding: 7px 0;
+  }
+  .compact-page
+    :is(
+      #panel-history,
+      #panel-items,
+      #panel-sale,
+      #panel-balance,
+      #panel-unmet,
+      #panel-orders
+    )
+    > section
+    > h2,
+  #unmet h2,
+  body[data-path="/analytics"] main section:last-child h2 {
+    display: none;
+  }
+  .compact-page #panel-ship .phone-fold summary {
+    padding: 6px 0;
+  }
+  .compact-page #panel-ship .sr-form {
+    gap: 4px;
+  }
+  .compact-page #panel-ship .sr-form label {
+    flex-basis: 120px;
+  }
+  #workspace #panel-ship .sr-form :is(input:not([type="hidden"]), select) {
+    height: 40px;
+    padding-block: 4px;
+  }
+  #panel-help:has(details[open]) > p {
+    font-size: 13px;
+  }
+  #panel-help details > p {
+    margin: 8px 0;
+  }
+  main a:not(.invLink, .partThumb) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  body[data-path="/"] main .invAction a {
+    font-size: 12px;
+  }
+  body[data-path="/"] main .invAction {
+    gap: 4px;
+  }
+  #workspace .compact-page tr td:has(.invLink) {
+    overflow-wrap: anywhere;
+  }
+  body[data-path="/"] main td:nth-child(5):before {
+    content: "Не хватило · 30 дн.";
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  body[data-path="/"] main section > h2 {
+    display: none;
+  }
+  .compact-page .sr-card summary {
+    padding: 5px 0;
+  }
+  .compact-page #panel-ship .sr-card:has(details[open]) > h2 {
+    font-size: 14px;
+  }
+  main:has(#panel-ship details[open]):has(#panel-ship:not([hidden]))
+    .section-nav {
+    display: none;
+  }
+  .compact-page #panel-ship details[open] > summary:after {
+    content: " · Свернуть";
+  }
+}
+@media (max-width: 350px) {
+  #top .mode {
+    font-size: 10px;
+  }
+  #top button {
+    padding-inline: 4px;
+  }
+  #rail nav a,
+  #rail nav a.weekly {
+    font-size: 12px;
+    gap: 4px;
+    padding: 5px;
+  }
+  .compact-page .section-nav button {
+    padding: 4px 5px;
+  }
+  #workspace .compact-page :is(form.invForm, .sr-form) label {
+    flex-basis: 115px;
+  }
+  body[data-path="/"] main .invAction button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .compact-page tr,
+  main table {
+    font-size: 13px;
+  }
+  .compact-page .page-tools span {
+    min-width: 76px;
+  }
+  #workspace main .invAction a {
+    font-size: 12px;
+  }
+  #workspace .compact-page .invForm label:has(select[name="supplier"]) {
+    flex-basis: 115px;
+  }
+}
+@media (max-width: 350px) {
+  body[data-path="/"] main .phone-fold summary {
+    padding-block: 7px;
+  }
+  body[data-path="/"] main section .page-tools {
+    margin-block: 2px;
+  }
+  #auth .brand {
+    height: 42px;
+  }
+  #auth section {
+    padding: 10px;
+  }
+  #auth label {
+    margin: 5px 0;
+  }
+  #auth .guestLogin button {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 600px) {
+  #rail nav a.weekly {
+    font-size: 12px;
+  }
+  #workspace .compact-page input[type="date"],
+  #workspace .compact-page input[type="time"] {
+    appearance: none;
+    min-height: 42px;
+  }
+  #workspace .compact-page input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  #auth input,
+  main input,
+  main select {
+    scroll-margin-block: 65px;
+  }
+  main .invAction a {
+    min-height: 40px;
+  }
+}
+@media (max-width: 350px) {
+  #workspace .compact-page form.invForm:has(input[value="goods"]) {
+    margin-block: 0;
+    row-gap: 4px;
+  }
+  body[data-path="/goods"] #workspace main section:has(input[value="goods"]) {
+    padding-block: 5px;
+  }
+  body[data-path="/goods"] main .phone-fold {
+    margin-block: 0;
+  }
+  body[data-path="/goods"] main .phone-fold summary {
+    padding-block: 6px;
+  }
+}

@@ -1,3 +1,4 @@
+import { phoneLayout } from "./phone.js?v=phone1";
 import { initPanels } from "./panels.js?v=layout1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
@@ -226,6 +227,7 @@ async function show() {
       (x) => import("./" + x + ".js?v=layout1"),
     ),
   );
+  phoneLayout(path);
   if (location.hash)
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
