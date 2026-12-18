@@ -1,137 +1,321 @@
-import * as inv from "./inventory.js"
-import * as service from "./service.js"
-import {layout,check,can,h,routes,team,exchange,rows,sheet,columns,readRows,loginFields} from "./ui.js"
-const key="master-tut-pages-20270318-v22"
-const guest={id:"guest",name:"Гость демо",role:"manager"}
-const params=new URLSearchParams(location.search)
-let path=params.get("page")||"/", db,user,busy=false
-params.delete("page")
-const q=Object.fromEntries(params)
-const section=p=>["/clients","/repairs","/schedule","/delivery","/finance"].includes(p)?service:inv
-function route(to){
-const dest=new URL(to,"https://demo.invalid"+path)
-dest.searchParams.set("page",dest.pathname)
-return dest.search+dest.hash
+import * as inv from "./inventory.js";
+import * as service from "./service.js";
+import {
+  layout,
+  check,
+  can,
+  h,
+  routes,
+  team,
+  exchange,
+  rows,
+  sheet,
+  columns,
+  readRows,
+  loginFields,
+} from "./ui.js";
+import { load, save, reset, logout } from "./storage.js";
+const guest = { id: "guest", name: "Гость демо", role: "manager" };
+const params = new URLSearchParams(location.search);
+let path = params.get("page") || "/",
+  db,
+  user,
+  busy = false;
+params.delete("page");
+const q = Object.fromEntries(params);
+const section = (p) =>
+  ["/clients", "/repairs", "/schedule", "/delivery", "/finance"].includes(p)
+    ? service
+    : inv;
+function route(to) {
+  const dest = new URL(to, "https://demo.invalid" + path);
+  dest.searchParams.set("page", dest.pathname);
+  return dest.search + dest.hash;
 }
-async function load(){
-const raw=sessionStorage.getItem(key)
-if(raw){
-const bytes=Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
-return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text())
+async function digest(password, id) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const b = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: enc.encode(id),
+      iterations: 600000,
+      hash: "SHA-256",
+    },
+    k,
+    256,
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(b)));
 }
-const r=await fetch("./demo.json")
-check(r.ok,"Не удалось загрузить учебные данные.")
-return {...await r.json(),users:[],audit:[],profiles:{},active:null}
+async function add(d, f, role) {
+  const name = f.name.trim(),
+    id = crypto.randomUUID();
+  check(
+    name &&
+      name.length <= 60 &&
+      !d.users.some((u) => u.name.toLowerCase() === name.toLowerCase()),
+    "Выберите другой учебный логин.",
+  );
+  check(
+    f.password.length >= 4 && f.password.length <= 200,
+    "Проверьте длину пароля.",
+  );
+  d.profiles[id] = await digest(f.password, id);
+  d.users.push({ id, name, role });
+  return id;
 }
-async function save(next){
-const bytes=new Uint8Array(await new Response(new Blob([JSON.stringify(next)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer())
-let binary=""
-for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
-sessionStorage.setItem(key,btoa(binary))
+function login() {
+  return (
+    '<section><span class="mode">Учебная CRM · 18 марта 2027</span><h1>Вход в мастерскую</h1><p>50 товаров, продажи, ремонты и закупки. Для быстрого знакомства войдите без пароля.</p><form method="post">' +
+    loginFields(true) +
+    '<button class="primary">' +
+    (db.users.length ? "Войти" : "Создать учебный профиль") +
+    '</button></form><small>Профили и изменения хранятся в этом браузере после закрытия вкладки. Используйте вымышленные данные и учебный пароль.</small><form method="post" class="guestLogin"><button name="action" value="guest">Войти без пароля</button></form></section>'
+  );
 }
-async function digest(password,id){
-const enc=new TextEncoder()
-const k=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"])
-const b=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(id),iterations:600000,hash:"SHA-256"},k,256)
-return btoa(String.fromCharCode(...new Uint8Array(b)))
+async function weekly() {
+  const a = await (await fetch("./weekly.json")).json();
+  return (
+    "<h1>Еженедельные закупки</h1><p>Результаты эксперимента на 655 заявках за каждый период. Заказы каждые 7 дней, доставка через 7, 9 или 11 дней. Отчёт зафиксирован до последующих изменений склада.</p>" +
+    [0, 30]
+      .map((i) => {
+        const part = a.slice(i, i + 30),
+          total = (k) => part.reduce((s, r) => s + Number(r[k]), 0);
+        return (
+          "<section><h2>" +
+          (i ? "Контрольный месяц на копии" : "Первый месяц") +
+          " · " +
+          ((1 - total(5) / total(6)) * 100).toFixed(1).replace(".", ",") +
+          "%</h2><p>Выполнено " +
+          (total(6) - total(5)) +
+          " из " +
+          total(6) +
+          " заявок. Не хватило " +
+          total(5) +
+          " шт.</p><table><thead><tr>" +
+          [
+            "Дата",
+            "Заказано",
+            "Получено",
+            "Продано",
+            "Ремонт",
+            "Не хватило",
+            "Спрос",
+            "Остаток",
+          ]
+            .map((x) => "<th>" + x + "</th>")
+            .join("") +
+          "</tr></thead><tbody>" +
+          part
+            .map(
+              (r) =>
+                "<tr>" +
+                r.map((x) => "<td>" + h(x) + "</td>").join("") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table></section>"
+        );
+      })
+      .join("")
+  );
 }
-async function add(d,f,role){
-const name=f.name.trim(),id=crypto.randomUUID()
-check(name&&name.length<=60&&!d.users.some(u=>u.name.toLowerCase()===name.toLowerCase()),"Выберите другой учебный логин.")
-check(f.password.length>=4&&f.password.length<=200,"Проверьте длину пароля.")
-d.profiles[id]=await digest(f.password,id)
-d.users.push({id,name,role})
-return id
+async function show() {
+  db = await load();
+  user =
+    db.active === "guest"
+      ? guest
+      : db.users.find((u) => u.id === db.active && !u.disabled);
+  if (!user) path = "/login";
+  else if (
+    (!Object.hasOwn(routes, path) && path !== "/weekly") ||
+    !can(user.role, path)
+  )
+    path = user.role === "master" ? "/repairs" : "/";
+  let body;
+  if (!user) body = login();
+  else if (path === "/weekly") body = await weekly();
+  else if (path === "/team") body = team(db);
+  else if (path === "/exchange")
+    body =
+      (q.done ? "<p>Загружено строк · " + h(q.done) + "</p>" : "") + exchange();
+  else if (path === "/audit")
+    body =
+      "<h1>Журнал демо</h1><section>" +
+      (db.audit.map((a) => "<p>" + h(a) + "</p>").join("") ||
+        "Изменений пока нет.") +
+      "</section>";
+  else body = section(path).render({ db, path, q, user });
+  const doc = new DOMParser().parseFromString(
+    layout(
+      { session: { token: "demo" }, user, path, version: 1, demo: true, db },
+      body,
+    ),
+    "text/html",
+  );
+  document.title =
+    (routes[path] || (user ? "Еженедельные закупки" : "Вход")) +
+    " · Мастер Тут";
+  document.body.replaceChildren(...doc.body.childNodes);
+  document.body.dataset.path = path;
+  if (user) {
+    if (user.role !== "master")
+      document
+        .querySelector("nav")
+        .insertAdjacentHTML(
+          "beforeend",
+          '<a class="weekly" href="/weekly">Еженедельные закупки</a>',
+        );
+    document
+      .querySelector("#top form")
+      .insertAdjacentHTML(
+        "beforebegin",
+        '<button type="button" id="reset">Сбросить демо</button>',
+      );
+    document.querySelector("#reset").onclick = async () => {
+      if (
+        !busy &&
+        confirm(
+          "Сбросить демо? Все изменения и учебные профили в этом браузере будут удалены.",
+        )
+      ) {
+        busy = true;
+        try {
+          await reset();
+        } catch (err) {
+          busy = false;
+          alert(err.message);
+          return;
+        }
+        location.assign(location.pathname);
+      }
+    };
+  }
+  for (const a of document.querySelectorAll("a[href]")) {
+    const url = a.getAttribute("href");
+    if (url.startsWith("?download="))
+      a.onclick = (e) => {
+        e.preventDefault();
+        download(new URLSearchParams(url)).catch((err) => alert(err.message));
+      };
+    else if (url.startsWith("/") || url.startsWith("?")) a.href = route(url);
+  }
+  document.addEventListener("submit", submit);
+  await Promise.all(
+    ["shell", "inventory-ui", "service-ui"].map(
+      (x) => import("./" + x + ".js?v=fit1"),
+    ),
+  );
+  if (location.hash)
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
-function login(){
-return '<section><span class="mode">Учебная CRM · 18 марта 2027</span><h1>Вход в мастерскую</h1><p>50 товаров, продажи, ремонты и закупки. Для быстрого знакомства войдите без пароля.</p><form method="post">'+loginFields(true)+'<button class="primary">'+(db.users.length?'Войти':'Создать учебный профиль')+'</button></form><small>Профили и изменения хранятся только в этой вкладке. Используйте вымышленные данные и учебный пароль.</small><form method="post" class="guestLogin"><button name="action" value="guest">Войти без пароля</button></form></section>'
+async function excel() {
+  if (!window.ExcelJS)
+    await new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = "./exceljs.min.js";
+      s.onload = ok;
+      s.onerror = no;
+      document.head.append(s);
+    });
 }
-async function weekly(){
-const a=await (await fetch("./weekly.json")).json()
-return '<h1>Еженедельные закупки</h1><p>Результаты эксперимента на 655 заявках за каждый период. Заказы каждые 7 дней, доставка через 7, 9 или 11 дней. Отчёт зафиксирован до последующих изменений склада.</p>'+[0,30].map(i=>{
-const part=a.slice(i,i+30),total=k=>part.reduce((s,r)=>s+Number(r[k]),0)
-return '<section><h2>'+(i?'Контрольный месяц на копии':'Первый месяц')+' · '+((1-total(5)/total(6))*100).toFixed(1).replace('.',',')+'%</h2><p>Выполнено '+(total(6)-total(5))+' из '+total(6)+' заявок. Не хватило '+total(5)+' шт.</p><table><thead><tr>'+['Дата','Заказано','Получено','Продано','Ремонт','Не хватило','Спрос','Остаток'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+part.map(r=>'<tr>'+r.map(x=>'<td>'+h(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>'
-}).join('')
+async function download(p) {
+  const k = p.get("download"),
+    json = p.has("json") || k === "backup";
+  let data;
+  if (k === "backup") {
+    const { profiles, active, users, audit, ...rest } = db;
+    data = rest;
+  } else data = p.has("blank") ? [] : rows(db, k);
+  if (!json) await excel();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([json ? JSON.stringify(data) : await sheet(k, data)]),
+  );
+  a.download = k + (json ? ".json" : ".xlsx");
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-async function show(){
-db=await load()
-user=db.active==="guest"?guest:db.users.find(u=>u.id===db.active&&!u.disabled)
-if(!user)path="/login"
-else if((!Object.hasOwn(routes,path)&&path!=="/weekly")||!can(user.role,path))path=user.role==="master"?"/repairs":"/"
-let body
-if(!user)body=login()
-else if(path==="/weekly")body=await weekly()
-else if(path==="/team")body=team(db)
-else if(path==="/exchange")body=(q.done?'<p>Загружено строк · '+h(q.done)+'</p>':'')+exchange()
-else if(path==="/audit")body='<h1>Журнал этой вкладки</h1><section>'+ (db.audit.map(a=>'<p>'+h(a)+'</p>').join('')||'Изменений пока нет.')+'</section>'
-else body=section(path).render({db,path,q,user})
-const doc=new DOMParser().parseFromString(layout({session:{token:"demo"},user,path,version:1,demo:true,db},body),"text/html")
-document.title=(routes[path]||(user?"Еженедельные закупки":"Вход"))+" · Мастер Тут"
-document.body.replaceChildren(...doc.body.childNodes)
-document.body.dataset.path=path
-if(user){
-if(user.role!=="master")document.querySelector("nav").insertAdjacentHTML("beforeend",'<a class="weekly" href="/weekly">Еженедельные закупки</a>')
-document.querySelector("main").insertAdjacentHTML("beforeend",'<button id="reset">Сбросить демо</button><small class="notice">Данные этой вкладки · учебная дата 18.03.2027. Не вводите реальные данные.</small>')
-document.querySelector("#reset").onclick=()=>{if(confirm("Удалить изменения и учебные профили этой вкладки?")){sessionStorage.removeItem(key);location.assign(location.pathname)}}
+async function submit(e) {
+  e.preventDefault();
+  if (busy) return;
+  const form = e.target,
+    f = Object.fromEntries(new FormData(form, e.submitter));
+  if (form.method === "get") {
+    location.assign(route(path + "?" + new URLSearchParams(f)));
+    return;
+  }
+  busy = true;
+  try {
+    const d = structuredClone(db);
+    let to = path;
+    if (!user) {
+      if (f.action === "guest") d.active = "guest";
+      else if (!d.users.length) d.active = await add(d, f, "owner");
+      else {
+        const who = d.users.find(
+          (u) => !u.disabled && u.name === f.name.trim(),
+        );
+        check(
+          who && d.profiles[who.id] === (await digest(f.password, who.id)),
+          "Проверьте учебный логин и пароль.",
+        );
+        d.active = who.id;
+      }
+      to =
+        d.users.find((u) => u.id === d.active)?.role === "master"
+          ? "/repairs"
+          : "/";
+    } else if (form.getAttribute("action") === "/logout") {
+      d.active = null;
+      to = "/login";
+    } else {
+      check(can(user.role, path), "Недостаточно прав");
+      if (path === "/team") {
+        check(["master", "manager"].includes(f.role), "Проверьте роль");
+        if (f.action === "add") await add(d, f, f.role);
+        else {
+          const u = d.users.find((x) => x.id === f.id && x.role !== "owner");
+          check(u, "Нет сотрудника");
+          if (f.action === "toggle") u.disabled = !u.disabled;
+          else u.role = f.role;
+        }
+      } else if (path === "/exchange") {
+        check(Object.hasOwn(columns, f.kind), "Проверьте раздел");
+        if (!f.file.name.endsWith(".json")) await excel();
+        const data = await readRows(f.kind, f.file);
+        inv.importRows(d, f.kind, data);
+        to = "/exchange?done=" + data.length;
+      } else to = section(path).act({ db: d, path, user, f }) || path;
+      d.audit.unshift(
+        [
+          new Date().toLocaleString("ru-RU"),
+          user.name,
+          routes[path],
+          f.action,
+          f.id,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+    }
+    if (user && !d.active) logout();
+    else await save(d);
+    location.assign(route(to));
+  } catch (err) {
+    busy = false;
+    alert(err.message);
+  }
 }
-for(const a of document.querySelectorAll("a[href]")){
-const url=a.getAttribute("href")
-if(url.startsWith("?download="))a.onclick=e=>{e.preventDefault();download(new URLSearchParams(url)).catch(err=>alert(err.message))}
-else if(url.startsWith("/")||url.startsWith("?"))a.href=route(url)
-}
-document.addEventListener("submit",submit)
-await Promise.all(["shell","inventory-ui","service-ui"].map(x=>import("./"+x+".js")))
-if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView()
-}
-async function excel(){
-if(!window.ExcelJS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="./exceljs.min.js";s.onload=ok;s.onerror=no;document.head.append(s)})
-}
-async function download(p){
-const k=p.get("download"),json=p.has("json")||k==="backup"
-let data
-if(k==="backup"){const {profiles,active,users,audit,...rest}=db;data=rest}
-else data=p.has("blank")?[]:rows(db,k)
-if(!json)await excel()
-const a=document.createElement("a")
-a.href=URL.createObjectURL(new Blob([json?JSON.stringify(data):await sheet(k,data)]))
-a.download=k+(json?".json":".xlsx");a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-}
-async function submit(e){
-e.preventDefault()
-if(busy)return
-const form=e.target,f=Object.fromEntries(new FormData(form,e.submitter))
-if(form.method==="get"){location.assign(route(path+"?"+new URLSearchParams(f)));return}
-busy=true
-try{
-const d=structuredClone(db)
-let to=path
-if(!user){
-if(f.action==="guest")d.active="guest"
-else if(!d.users.length)d.active=await add(d,f,"owner")
-else{
-const who=d.users.find(u=>!u.disabled&&u.name===f.name.trim())
-check(who&&d.profiles[who.id]===await digest(f.password,who.id),"Проверьте учебный логин и пароль.")
-d.active=who.id
-}
-to=d.users.find(u=>u.id===d.active)?.role==="master"?"/repairs":"/"
-}else if(form.getAttribute("action")==="/logout"){d.active=null;to="/login"}
-else {
-check(can(user.role,path),"Недостаточно прав")
-if(path==="/team"){
-check(["master","manager"].includes(f.role),"Проверьте роль")
-if(f.action==="add")await add(d,f,f.role)
-else{const u=d.users.find(x=>x.id===f.id&&x.role!=="owner");check(u,"Нет сотрудника");if(f.action==="toggle")u.disabled=!u.disabled;else u.role=f.role}
-}else if(path==="/exchange"){
-check(Object.hasOwn(columns,f.kind),"Проверьте раздел")
-if(!f.file.name.endsWith(".json"))await excel()
-const data=await readRows(f.kind,f.file)
-inv.importRows(d,f.kind,data);to="/exchange?done="+data.length
-}else to=section(path).act({db:d,path,user,f})||path
-d.audit.unshift([new Date().toLocaleString("ru-RU"),user.name,routes[path],f.action,f.id].filter(Boolean).join(" · "))
-}
-await save(d)
-location.assign(route(to))
-}catch(err){busy=false;alert(err.message)}
-}
-window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()})
-show().catch(e=>{document.body.textContent="Не удалось открыть демо. "+e.message})
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});
+show().catch((e) => {
+  document.body.textContent = "Не удалось открыть демо. " + e.message;
+});
