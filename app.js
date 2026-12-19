@@ -1,10 +1,12 @@
 import {
   installReturn,
+  clearPositions,
+  resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=return1";
+} from "./return.js?v=resume1";
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=return1";
+import { initPanels } from "./panels.js?v=resume1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -195,6 +197,7 @@ async function show() {
         busy = true;
         try {
           await reset();
+          clearPositions();
         } catch (err) {
           busy = false;
           alert(err.message);
@@ -230,7 +233,7 @@ async function show() {
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=return1"),
+      (x) => import("./" + x + ".js?v=resume1"),
     ),
   );
   phoneLayout(path);
@@ -345,6 +348,20 @@ async function submit(e) {
     }
     if (user && !d.active) logout();
     else await save(d);
+    if (!user) {
+      const profile =
+        d.active === "guest" ? guest : d.users.find((u) => u.id === d.active);
+      if (
+        resumeLogin(
+          profile,
+          d,
+          (p) =>
+            (Object.hasOwn(routes, p) || p === "/weekly") &&
+            can(profile.role, p),
+        )
+      )
+        return;
+    }
     const dest = new URL(route(to), location.href);
     const panel = {
       sell: "history",

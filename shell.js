@@ -1,4 +1,4 @@
-import { paginate } from "./panels.js?v=return1";
+import { paginate } from "./panels.js?v=resume1";
 const rail = document.querySelector("#rail");
 document
   .querySelector("#menu")

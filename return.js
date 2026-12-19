@@ -3,6 +3,61 @@
 const handoff = "mt.nextCard";
 history.scrollRestoration = "manual";
 
+const prefix = "mt.resume.";
+const pendingResume = "mt.resumePending";
+const filters = new Set(
+  "page panel view branch channel date days filter from id master q search sort stage to".split(
+    " ",
+  ),
+);
+let stopped = false;
+
+export function clearPositions() {
+  stopped = true;
+  try {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(prefix)) localStorage.removeItem(key);
+    for (const key of [pendingResume, handoff, "mt.positions"])
+      sessionStorage.removeItem(key);
+  } catch {}
+}
+
+export function resumeLogin(user, db, allowed) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(prefix + user.id));
+    if (!saved || saved.role !== user.role || !allowed(saved.path))
+      return false;
+    const dest = new URL(location.pathname, location.origin);
+    for (const [key, value] of new URLSearchParams(saved.query))
+      if (filters.has(key)) dest.searchParams.set(key, value);
+    dest.searchParams.set("page", saved.path);
+    const id = dest.searchParams.get("id");
+    const records = {
+      "/goods": db.products,
+      "/repairs": db.repairs,
+      "/clients": db.clients,
+      "/delivery": db.trips,
+    };
+    if (id && !records[saved.path]?.some((item) => String(item.id) === id)) {
+      dest.searchParams.delete("id");
+      dest.searchParams.delete("panel");
+      delete saved.position;
+    }
+    sessionStorage.setItem(
+      pendingResume,
+      JSON.stringify({
+        owner: user.id,
+        href: dest.href,
+        position: saved.position,
+      }),
+    );
+    location.replace(dest);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function transfer(destination, source) {
   try {
     sessionStorage.setItem(handoff, JSON.stringify({ destination, source }));
@@ -39,6 +94,12 @@ export function installReturn(user, path) {
     } catch {}
   }
   if (state?.owner !== user.id) state = {};
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(pendingResume));
+    sessionStorage.removeItem(pendingResume);
+    if (pending?.owner === user.id && pending.href === location.href)
+      state = { owner: user.id, position: pending.position };
+  } catch {}
   let source = state.source;
   try {
     const raw = sessionStorage.getItem(handoff);
@@ -102,7 +163,7 @@ export function installReturn(user, path) {
       !e.altKey
     );
   }
-  function remember() {
+  function snapshot() {
     const pages = Object.fromEntries(
       [...document.querySelectorAll("[data-list-id]")].map((bar) => [
         bar.dataset.listId,
@@ -117,7 +178,31 @@ export function installReturn(user, path) {
     const open = [...main.querySelectorAll("details")].flatMap((d, i) =>
       d.open ? [i] : [],
     );
-    const saved = { ...history.state, position: { pages, open, y: scrollY } };
+    return { pages, open, y: scrollY };
+  }
+  // A background tab closing later must not replace the last active view.
+  let hiddenSaved = false;
+  function persist(position) {
+    if (stopped || hiddenSaved) return;
+    try {
+      const query = new URLSearchParams();
+      for (const [key, value] of new URLSearchParams(location.search))
+        if (filters.has(key)) query.set(key, value);
+      localStorage.setItem(
+        prefix + user.id,
+        JSON.stringify({
+          role: user.role,
+          path,
+          query: query.toString(),
+          position,
+        }),
+      );
+    } catch {}
+  }
+  function remember() {
+    if (stopped) return;
+    const saved = { ...history.state, position: snapshot() };
+    persist(saved.position);
     try {
       const recent = entries().filter((item) => item.href !== location.href);
       recent.unshift({ href: location.href, state: saved });
@@ -139,7 +224,33 @@ export function installReturn(user, path) {
     if (a.closest("main") && new URL(a.href).searchParams.has("id"))
       transfer(a.href, { href: location.href, owner: user.id });
   });
-  window.addEventListener("pagehide", remember);
+  let timer;
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => persist(snapshot()), 120);
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  main.addEventListener("click", schedule);
+  main.addEventListener("change", schedule);
+  main.addEventListener("toggle", schedule, true);
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(timer);
+    if (document.hidden) {
+      persist(snapshot());
+      hiddenSaved = true;
+    } else {
+      hiddenSaved = false;
+      schedule();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    clearTimeout(timer);
+    remember();
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key === prefix + user.id && e.newValue === null) stopped = true;
+  });
+  schedule();
 }
 
 export async function restoreScroll() {
