@@ -6,7 +6,7 @@ import {
   trashEntry,
   dayMs,
   retentionMs,
-} from "./drafts.js?v=restore1";
+} from "./drafts.js?v=partial1";
 
 const names = {
   goods: "Товар",
@@ -318,14 +318,37 @@ function changeDrafts(items, operation, all = false) {
     )
   )
     return;
-  if (
-    all &&
-    operation === "restore" &&
-    !confirm(
-      `Восстановить все черновики из корзины (${items.length})? В «Активные» вернутся и записи, скрытые фильтрами.`,
+  if (all && operation === "restore") {
+    const counts = new Map();
+    for (const { key } of items) counts.set(key, (counts.get(key) || 0) + 1);
+    let available;
+    try {
+      available = items.filter(
+        ({ key }) =>
+          counts.get(key) === 1 && localStorage.getItem(key) === null,
+      );
+    } catch {
+      return alert("Браузер заблокировал доступ к черновикам.");
+    }
+    const skipped = items.length - available.length;
+    const note = skipped
+      ? ` В корзине останутся записи с конфликтами (${skipped}). У этих форм уже есть активный черновик или несколько версий в корзине.`
+      : "";
+    if (!available.length)
+      return alert(
+        "Нет черновиков для автоматического восстановления." +
+          note +
+          " Выберите нужную версию вручную.",
+      );
+    if (
+      !confirm(
+        `Восстановить черновики без конфликтов (${available.length})? Учитываются все страницы и скрытые фильтрами записи.` +
+          note,
+      )
     )
-  )
-    return;
+      return;
+    items = available;
+  }
   if (!moveDrafts(items, operation)) return;
   window.dispatchEvent(new Event("remember-view"));
   location.reload();

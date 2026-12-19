@@ -1,10 +1,10 @@
-import { installDraftMenu } from "./draft-list.js?v=restore1";
+import { installDraftMenu } from "./draft-list.js?v=partial1";
 import {
   installDrafts,
   clearDrafts,
   completed,
   startTrashClock,
-} from "./drafts.js?v=restore1";
+} from "./drafts.js?v=partial1";
 import {
   installReturn,
   clearPositions,
