@@ -1,5 +1,12 @@
 import { paginate } from "./panels.js?v=filter1";
-import { draftBase, trashPrefix, moveDrafts } from "./drafts.js?v=trash1";
+import {
+  draftBase,
+  trashPrefix,
+  moveDrafts,
+  trashEntry,
+  dayMs,
+  retentionMs,
+} from "./drafts.js?v=expiry1";
 
 const names = {
   goods: "Товар",
@@ -104,13 +111,10 @@ function readDrafts(user, db, routes, can, trash = false) {
   try {
     keys = Object.keys(localStorage)
       .filter((k) => k.startsWith(trashPrefix) === trash)
-      .map((storageKey) => {
-        if (!trash) return { storageKey, key: storageKey };
-        const [time, , ...key] = storageKey
-          .slice(trashPrefix.length)
-          .split(".");
-        return { storageKey, key: key.join("."), deleted: Number(time) };
-      });
+      .map((storageKey) =>
+        trash ? trashEntry(storageKey) : { storageKey, key: storageKey },
+      )
+      .filter(Boolean);
   } catch {
     return null;
   }
@@ -171,6 +175,30 @@ export function installDraftMenu(user, db, routes, can, showList) {
     ")</a>";
   tabs.children[trash ? 1 : 0].setAttribute("aria-current", "page");
   main.append(tabs);
+  if (trash)
+    main.insertAdjacentHTML(
+      "beforeend",
+      '<p class="muted">Черновики удаляются навсегда через 30 дней после перемещения в корзину.</p>',
+    );
+  const deadlines = new Map();
+  function updateClock(now) {
+    const valid = removed.filter((item) => item.time + retentionMs > now);
+    tabs.children[1].textContent = "Корзина (" + valid.length + ")";
+    for (const item of valid) {
+      const label = deadlines.get(item);
+      if (!label) continue;
+      const days = Math.ceil((item.time + retentionMs - now) / dayMs);
+      const word =
+        days === 1 || days === 21
+          ? "день"
+          : days % 10 >= 2 && days % 10 <= 4 && (days < 12 || days > 14)
+            ? "дня"
+            : "дней";
+      label.textContent = "До удаления: " + days + " " + word;
+      label.classList.toggle("expires-soon", days <= 3);
+    }
+  }
+  window.addEventListener("trash-clock", (e) => updateClock(e.detail));
   items.sort((a, b) => b.time - a.time);
   if (!items.length) {
     main.insertAdjacentHTML(
@@ -213,9 +241,18 @@ export function installDraftMenu(user, db, routes, can, showList) {
       label.append(detail);
     }
     row.insertCell().textContent = item.section;
-    row.insertCell().textContent = item.time
+    const dateCell = row.insertCell();
+    dateCell.textContent = item.time
       ? date.format(item.time)
       : "Дата неизвестна";
+    if (trash) {
+      const label = document.createElement("small");
+      label.className = "draft-days";
+      const deadline = document.createElement("small");
+      deadline.textContent = "Удаление " + date.format(item.time + retentionMs);
+      dateCell.append(label, deadline);
+      deadlines.set(item, label);
+    }
     const actions = row.insertCell();
     actions.innerHTML =
       '<button class="primary" type="button">Продолжить</button> <button type="button">Удалить</button>';
@@ -235,6 +272,7 @@ export function installDraftMenu(user, db, routes, can, showList) {
     };
     remove.onclick = () => changeDrafts([item], "trash");
   }
+  updateClock(Date.now());
   return () => setupFilters(section, items, trash);
 }
 
@@ -246,7 +284,7 @@ function changeDrafts(items, operation) {
       : "выбранные черновики (" + items.length + ")";
   if (
     operation === "trash" &&
-    !confirm("Переместить " + target + " в корзину?")
+    !confirm("Переместить " + target + " в корзину на 30 дней?")
   )
     return;
   if (
@@ -289,7 +327,7 @@ function setupFilters(section, items, trash) {
   const saved = history.state?.position?.draftFilters;
   search.value = saved?.text || "";
   if (sections.has(saved?.path)) select.value = saved.path;
-  const rows = items.map((item, index) => ({
+  let rows = items.map((item, index) => ({
     item,
     row: body.rows[index],
     checkbox: body.rows[index].querySelector("input[type=checkbox]"),
@@ -338,10 +376,11 @@ function setupFilters(section, items, trash) {
       trash ? "purge" : "trash",
     );
   const repaint = paginate(table, "mt.rows./drafts..0");
-  function apply(firstPage = true) {
+  function apply(firstPage = true, clearSelection = true) {
     const words = normalize(search.value).split(/\s+/);
     // Never delete a selection hidden by a new filter.
-    for (const entry of matches) entry.checkbox.checked = false;
+    if (clearSelection)
+      for (const entry of matches) entry.checkbox.checked = false;
     matches = rows.filter(
       (item) =>
         (!select.value || item.path === select.value) &&
@@ -364,5 +403,24 @@ function setupFilters(section, items, trash) {
     apply();
     search.focus();
   };
+  if (trash)
+    window.addEventListener("trash-clock", (event) => {
+      const valid = rows.filter(
+        (entry) => entry.item.time + retentionMs > event.detail,
+      );
+      if (valid.length === rows.length) return;
+      rows = valid;
+      if (!rows.length) {
+        filters.remove();
+        section.innerHTML = "<h2>Корзина пуста</h2>";
+        section.hidden = false;
+        return;
+      }
+      for (const option of [...select.options]) {
+        if (option.value && !rows.some((entry) => entry.path === option.value))
+          option.remove();
+      }
+      apply(false, false);
+    });
   apply(false);
 }

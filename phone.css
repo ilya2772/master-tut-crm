@@ -783,3 +783,10 @@
     width: 100%;
   }
 }
+.draft-list .draft-days {
+  font-weight: 700;
+  color: #194867;
+}
+.draft-list .expires-soon {
+  color: #aa3329;
+}

@@ -1,5 +1,10 @@
-import { installDraftMenu } from "./draft-list.js?v=trash1";
-import { installDrafts, clearDrafts, completed } from "./drafts.js?v=trash1";
+import { installDraftMenu } from "./draft-list.js?v=expiry1";
+import {
+  installDrafts,
+  clearDrafts,
+  completed,
+  startTrashClock,
+} from "./drafts.js?v=expiry1";
 import {
   installReturn,
   clearPositions,
@@ -398,6 +403,7 @@ async function submit(e) {
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });
+startTrashClock();
 show().catch((e) => {
   document.body.textContent = "Не удалось открыть демо. " + e.message;
 });

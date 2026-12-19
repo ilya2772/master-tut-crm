@@ -1,6 +1,57 @@
 // Keep incomplete edits out of the CRM data, exports and audit trail.
 const prefix = "mt.drafts.v1.";
 export const trashPrefix = "mt.drafts.trash.";
+export const dayMs = 86400000;
+export const retentionMs = 30 * dayMs;
+export function trashEntry(storageKey) {
+  if (!storageKey.startsWith(trashPrefix)) return null;
+  const [stamp, version, ...parts] = storageKey
+    .slice(trashPrefix.length)
+    .split(".");
+  const key = parts.join(".");
+  const deleted = Number(stamp);
+  if (
+    !version ||
+    !key.startsWith(prefix) ||
+    !Number.isSafeInteger(deleted) ||
+    deleted <= 0
+  )
+    return null;
+  return { storageKey, key, deleted, expires: deleted + retentionMs };
+}
+
+// Use the device clock, independent of the demo's simulated business date.
+export function startTrashClock() {
+  let timer;
+  function tick() {
+    clearTimeout(timer);
+    const now = Date.now();
+    let delay = Infinity;
+    try {
+      for (const key of Object.keys(localStorage)) {
+        const entry = trashEntry(key);
+        if (!entry) continue;
+        const left = entry.expires - now;
+        if (left <= 0) localStorage.removeItem(key);
+        else delay = Math.min(delay, ((left - 1) % dayMs) + 1);
+      }
+    } catch {
+      delay = 60000;
+    }
+    if (Number.isFinite(delay)) timer = setTimeout(tick, delay);
+    window.dispatchEvent(new CustomEvent("trash-clock", { detail: now }));
+  }
+  window.addEventListener("focus", tick);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) tick();
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key?.startsWith(trashPrefix)) tick();
+  });
+  window.addEventListener("draft-count-change", tick);
+  tick();
+}
+
 // Preserve the original storage key and raw payload for every deleted version.
 export function moveDrafts(items, operation) {
   const transfers = items.map(({ key, storageKey = key, raw }) => ({
@@ -13,6 +64,13 @@ export function moveDrafts(items, operation) {
           ? trashPrefix + Date.now() + "." + crypto.randomUUID() + "." + key
           : null,
   }));
+  if (
+    operation === "restore" &&
+    transfers.some((t) => trashEntry(t.source)?.expires <= Date.now())
+  ) {
+    alert("Срок хранения истёк. Обновите корзину и повторите выбор.");
+    return false;
+  }
   const written = [];
   try {
     if (
@@ -215,7 +273,7 @@ export function installDrafts(user, path) {
     remove.onclick = () => {
       if (
         !confirm(
-          "Переместить черновик в корзину и вернуть исходные значения формы?",
+          "Переместить черновик в корзину на 30 дней и вернуть исходные значения формы?",
         )
       )
         return;
