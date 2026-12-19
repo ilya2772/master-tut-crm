@@ -180,7 +180,11 @@ export function installReturn(user, path) {
     );
     const search = main.querySelector("#draft-search");
     const draftFilters = search
-      ? { text: search.value, path: main.querySelector("#draft-section").value }
+      ? {
+          text: search.value,
+          conflicts: main.querySelector("#draft-conflicts")?.checked,
+          path: main.querySelector("#draft-section").value,
+        }
       : undefined;
     return { pages, open, y: scrollY, draftFilters };
   }

@@ -1,17 +1,17 @@
-import { installDraftMenu } from "./draft-list.js?v=partial1";
+import { installDraftMenu } from "./draft-list.js?v=conflicts1";
 import {
   installDrafts,
   clearDrafts,
   completed,
   startTrashClock,
-} from "./drafts.js?v=partial1";
+} from "./drafts.js?v=conflicts1";
 import {
   installReturn,
   clearPositions,
   resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=bulk1";
+} from "./return.js?v=conflicts1";
 import { phoneLayout } from "./phone.js?v=phone1";
 import { initPanels } from "./panels.js?v=filter1";
 import * as inv from "./inventory.js";

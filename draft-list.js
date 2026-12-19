@@ -6,7 +6,7 @@ import {
   trashEntry,
   dayMs,
   retentionMs,
-} from "./drafts.js?v=partial1";
+} from "./drafts.js?v=conflicts1";
 
 const names = {
   goods: "Товар",
@@ -295,7 +295,39 @@ export function installDraftMenu(user, db, routes, can, showList) {
     remove.onclick = () => changeDrafts([item], "trash");
   }
   updateClock(Date.now());
-  return () => setupFilters(section, items, trash);
+  return () =>
+    setupFilters(section, items, trash, () =>
+      readDrafts(user, db, routes, can, true),
+    );
+}
+
+// Count all versions before applying search, section filters or pagination.
+function draftConflicts(items) {
+  if (!items) return null;
+  const counts = new Map();
+  for (const { key } of items) counts.set(key, (counts.get(key) || 0) + 1);
+  const conflicts = new Map();
+  try {
+    for (const [key, n] of counts) {
+      const active = localStorage.getItem(key) !== null;
+      if (!active && n === 1) continue;
+      const reasons = [];
+      if (active)
+        reasons.push(
+          "У формы уже есть активный черновик. Завершите его или переместите в корзину.",
+        );
+      if (n > 1)
+        reasons.push(
+          "В корзине несколько версий этой формы (" +
+            n +
+            "). Выберите одну для восстановления.",
+        );
+      conflicts.set(key, "Конфликт. " + reasons.join(" "));
+    }
+  } catch {
+    return null;
+  }
+  return conflicts;
 }
 
 function changeDrafts(items, operation, all = false) {
@@ -319,17 +351,9 @@ function changeDrafts(items, operation, all = false) {
   )
     return;
   if (all && operation === "restore") {
-    const counts = new Map();
-    for (const { key } of items) counts.set(key, (counts.get(key) || 0) + 1);
-    let available;
-    try {
-      available = items.filter(
-        ({ key }) =>
-          counts.get(key) === 1 && localStorage.getItem(key) === null,
-      );
-    } catch {
-      return alert("Браузер заблокировал доступ к черновикам.");
-    }
+    const conflicts = draftConflicts(items);
+    if (!conflicts) return alert("Браузер заблокировал доступ к черновикам.");
+    const available = items.filter((item) => !conflicts.has(item.key));
     const skipped = items.length - available.length;
     const note = skipped
       ? ` В корзине останутся записи с конфликтами (${skipped}). У этих форм уже есть активный черновик или несколько версий в корзине.`
@@ -358,7 +382,7 @@ function normalize(text) {
   return text.toLowerCase().replaceAll("ё", "е").trim();
 }
 
-function setupFilters(section, items, trash) {
+function setupFilters(section, items, trash, readTrash) {
   const table = section.querySelector("table");
   const body = table.tBodies[0];
   const filters = document.createElement("div");
@@ -389,6 +413,49 @@ function setupFilters(section, items, trash) {
     path: item.path,
     text: normalize([item.title, item.detail, item.section].join(" ")),
   }));
+  const onlyConflicts = document.createElement("input");
+  onlyConflicts.type = "checkbox";
+  onlyConflicts.id = "draft-conflicts";
+  let refreshConflicts;
+  if (trash) {
+    const toggle = document.createElement("label");
+    toggle.className = "conflict-toggle";
+    const caption = document.createElement("span");
+    toggle.append(onlyConflicts, caption);
+    filters.append(toggle);
+    onlyConflicts.checked = Boolean(saved?.conflicts);
+    onlyConflicts.onchange = filterChanged;
+    for (const entry of rows) {
+      entry.note = document.createElement("small");
+      entry.note.className = "draft-conflict";
+      entry.row.cells[0].append(entry.note);
+    }
+    refreshConflicts = (allItems) => {
+      const conflicts = draftConflicts(allItems);
+      if (!conflicts) return false;
+      let changed = false,
+        total = 0;
+      for (const entry of rows) {
+        const reason = conflicts.get(entry.item.key) || "";
+        if (reason) total++;
+        if (entry.reason === reason) continue;
+        entry.reason = reason;
+        entry.note.textContent = reason;
+        entry.note.hidden = !reason;
+        entry.row.classList.toggle("has-conflict", !!reason);
+        changed = true;
+      }
+      caption.textContent = "Только конфликты (" + total + ")";
+      return changed;
+    };
+    refreshConflicts(items);
+    window.addEventListener("storage", (e) => {
+      if (e.key === null || e.key.startsWith("mt.drafts.v1.")) {
+        if (refreshConflicts(readTrash()) && onlyConflicts.checked)
+          apply(false);
+      }
+    });
+  }
   const toolbar = document.createElement("div");
   toolbar.className = "draft-bulk";
   toolbar.innerHTML = `<label><input type="checkbox" autocomplete="off">Выбрать все найденные</label>
@@ -438,6 +505,7 @@ function setupFilters(section, items, trash) {
       for (const entry of matches) entry.checkbox.checked = false;
     matches = rows.filter(
       (item) =>
+        (!onlyConflicts.checked || item.reason) &&
         (!select.value || item.path === select.value) &&
         words.every((word) => item.text.includes(word)),
     );
@@ -447,15 +515,20 @@ function setupFilters(section, items, trash) {
     status.textContent = matches.length
       ? "Найдено " + matches.length + " из " + rows.length
       : "Ничего не найдено";
-    reset.disabled = !search.value && !select.value;
+    reset.disabled = !search.value && !select.value && !onlyConflicts.checked;
     if (matches.length) repaint(firstPage);
   }
-  search.oninput = () => apply();
-  select.onchange = () => apply();
+  function filterChanged() {
+    apply();
+    window.dispatchEvent(new Event("remember-view"));
+  }
+  search.oninput = filterChanged;
+  select.onchange = filterChanged;
   reset.onclick = () => {
+    onlyConflicts.checked = false;
     search.value = "";
     select.value = "";
-    apply();
+    filterChanged();
     search.focus();
   };
   if (trash)
@@ -463,8 +536,13 @@ function setupFilters(section, items, trash) {
       const valid = rows.filter(
         (entry) => entry.item.time + retentionMs > event.detail,
       );
-      if (valid.length === rows.length) return;
+      if (valid.length === rows.length) {
+        if (refreshConflicts(readTrash()) && onlyConflicts.checked)
+          apply(false);
+        return;
+      }
       rows = valid;
+      refreshConflicts(readTrash());
       if (!rows.length) {
         filters.remove();
         section.innerHTML = "<h2>Корзина пуста</h2>";

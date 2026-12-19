@@ -808,3 +808,35 @@
     width: 100%;
   }
 }
+.draft-list tr.has-conflict td:first-child {
+  box-shadow: inset 4px 0 #c76a0b;
+  background-color: #fff8e9;
+}
+.draft-list small.draft-conflict:not([hidden]) {
+  display: block;
+  margin: 6px 0 2px 6px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #ffedc5;
+  color: #733907;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.draft-list .draft-conflict[hidden] {
+  display: none;
+}
+#workspace .draft-filters .conflict-toggle {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  font-weight: 600;
+}
+#workspace .draft-filters #draft-conflicts {
+  width: 18px;
+  height: 18px;
+}
