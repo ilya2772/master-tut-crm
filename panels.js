@@ -263,7 +263,7 @@ export function paginate(list, key) {
   const listId = key + "." + (preferences.get(key)?.length || 0);
   top.dataset.listId = listId;
   const saved = history.state?.position?.pages[listId];
-  if (saved && !sale) picker.value = saved.size;
+  if (saved) picker.value = saved.size;
   let page = saved && !sale ? saved.number - 1 : 0;
   const narrow = matchMedia("(max-width: 600px)");
   const bars = [top, bottom].map((bar) => {
@@ -364,8 +364,14 @@ export function paginate(list, key) {
     group.forEach((update) => update(picker.value));
   };
   if (sale) {
+    // A restored ticket can span several pages. Only a new line should jump to the end.
+
     new MutationObserver(() => {
-      page = Infinity;
+      page =
+        list.hasAttribute("data-restoring") && saved
+          ? saved.number - 1
+          : Infinity;
+      list.removeAttribute("data-restoring");
       paint();
     }).observe(list, { childList: true });
     list.addEventListener(

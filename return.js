@@ -6,7 +6,7 @@ history.scrollRestoration = "manual";
 const prefix = "mt.resume.";
 const pendingResume = "mt.resumePending";
 const filters = new Set(
-  "page panel view branch channel date days filter from id master q search sort stage to".split(
+  "page panel view new client parent branch channel date days filter from id master q search sort stage to".split(
     " ",
   ),
 );

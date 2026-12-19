@@ -571,3 +571,21 @@
     max-width: 45%;
   }
 }
+.draft-note {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #325e55;
+}
+#workspace .draft-note button {
+  background: transparent;
+  color: #98342e;
+  padding: 4px 6px;
+  min-height: 34px;
+  border: 0;
+  text-decoration: underline;
+  font-size: 13px;
+}

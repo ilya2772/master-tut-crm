@@ -1,0 +1,204 @@
+// Keep incomplete edits out of the CRM data, exports and audit trail.
+const prefix = "mt.drafts.v1.";
+const discard = new WeakMap();
+let stopped = false;
+
+export function clearDrafts() {
+  stopped = true;
+  try {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(prefix)) localStorage.removeItem(key);
+  } catch {}
+}
+export function completed(form) {
+  discard.get(form)?.();
+}
+function editable(el) {
+  return (
+    el.name &&
+    !el.disabled &&
+    !el.readOnly &&
+    el.matches("input,textarea,select") &&
+    !["password", "file", "hidden", "submit", "button", "reset"].includes(
+      el.type,
+    ) &&
+    !/password|csrf|token/i.test(el.name)
+  );
+}
+function fields(form) {
+  return Array.from(form.elements).filter(editable);
+}
+function value(el) {
+  return el.type === "checkbox" || el.type === "radio" ? el.checked : el.value;
+}
+function assign(el, v) {
+  if (typeof v === "boolean") el.checked = v;
+  else if (
+    typeof v === "string" &&
+    (el.tagName !== "SELECT" || [...el.options].some((o) => o.value === v))
+  )
+    el.value = v;
+}
+
+export function installDrafts(user, path) {
+  const base = prefix + JSON.stringify([user.id, user.role, path]) + ".";
+  const query = new URLSearchParams(location.search);
+  const main = document.querySelector("main");
+  const sessions = new WeakMap();
+  function keyFor(form) {
+    const ids = [...form.querySelectorAll("input[type=hidden]")]
+      .filter((el) =>
+        [
+          "action",
+          "id",
+          "productId",
+          "trip",
+          "parent",
+          "line",
+          "kind",
+          "branch",
+          "point",
+        ].includes(el.name),
+      )
+      .map((el) => [el.name, el.value]);
+    return (
+      base +
+      JSON.stringify([
+        form.method,
+        form.closest(".page-panel")?.id,
+        query.get("id"),
+        query.get("client"),
+        query.get("parent"),
+        ids,
+      ])
+    );
+  }
+  function connect(form, key) {
+    const inputs = fields(form);
+    if (!inputs.length) return;
+    const initial = new Map(inputs.map((el) => [el, value(el)]));
+    const lines = form.querySelector(".invLines");
+    const add = form.querySelector("#invAdd");
+    const note = document.createElement("div");
+    note.className = "draft-note";
+    const text = document.createElement("span");
+    text.setAttribute("role", "status");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Удалить черновик";
+    note.append(text, remove);
+    function status(message) {
+      text.textContent = message;
+      if (!note.isConnected) form.after(note);
+    }
+    function clear() {
+      try {
+        localStorage.removeItem(key);
+        note.remove();
+      } catch {
+        status("Не удалось удалить черновик");
+      }
+    }
+    discard.set(form, clear);
+    function write() {
+      if (stopped) return;
+      const changes = fields(form).filter(
+        (el) => value(el) !== initial.get(el),
+      );
+      if (!changes.length) return clear();
+      // A product selection also fills supplier, quantity and unit price.
+      // Preserve explicit overrides even when equal to the empty form defaults.
+      const saved =
+        path === "/purchases" && form.querySelector("select[name=productId]")
+          ? fields(form)
+          : changes;
+      const data = {
+        values: Object.fromEntries(saved.map((el) => [el.name, value(el)])),
+        lines: lines?.children.length,
+      };
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+        status("Черновик сохранён");
+      } catch {
+        status("Черновик не сохранён. Проверьте место в браузере");
+      }
+    }
+    function apply(data) {
+      if (lines && add) {
+        const n = Math.max(1, Math.min(20, data?.lines || 1));
+        if (data && n > lines.children.length)
+          lines.setAttribute("data-restoring", "");
+        while (lines.children.length > n) lines.lastElementChild.remove();
+        add.disabled = false;
+        for (let i = lines.children.length; i < n; i++) add.click();
+      }
+      const values = data?.values || {};
+      const product = form.querySelector("select[name=productId]");
+      if (product && path === "/purchases") {
+        assign(product, values.productId ?? initial.get(product));
+        product.dispatchEvent(new Event("change"));
+      }
+      for (const el of fields(form)) {
+        if (Object.hasOwn(values, el.name)) assign(el, values[el.name]);
+        else if (!data) assign(el, initial.get(el));
+      }
+      (lines || form).dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    remove.onclick = () => {
+      if (!confirm("Удалить черновик и вернуть исходные значения формы?"))
+        return;
+      apply(null);
+      clear();
+    };
+    const session = { write, apply, status };
+    sessions.set(form, session);
+    return session;
+  }
+  // Delegate input events so even long journals need no listener per row.
+
+  function changed(e) {
+    if (stopped) return;
+    const el = e.target;
+    if (el.id !== "invAdd" && !editable(el)) return;
+    const form = el.form;
+    if (!form || !main.contains(form)) return;
+    sessions.get(form)?.write();
+  }
+  // Capture initial values before the first edit.
+  for (const form of main.querySelectorAll("form")) {
+    if (
+      !form.querySelector(
+        "select[name],textarea[name],input[name]:not([type=hidden],[type=file],[type=password])",
+      )
+    )
+      continue;
+    const key = keyFor(form);
+    const session = connect(form, key);
+    if (!session) continue;
+    let data;
+    try {
+      data = JSON.parse(localStorage.getItem(key));
+    } catch {}
+    if (data?.values) {
+      session.apply(data);
+      session.status("Черновик восстановлен");
+    }
+  }
+
+  main.addEventListener("input", changed);
+  main.addEventListener("change", changed);
+  main.addEventListener("click", (e) => {
+    if (e.target.id === "invAdd") changed(e);
+    const link = e.target.closest("a");
+    if (
+      link &&
+      ["Сбросить", "Сегодня", "Всё время"].includes(link.textContent.trim())
+    ) {
+      const form = link.closest("form");
+      if (form?.method === "get") completed(form);
+    }
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key?.startsWith("mt.resume.") && e.newValue === null) stopped = true;
+  });
+}

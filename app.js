@@ -1,12 +1,13 @@
+import { installDrafts, clearDrafts, completed } from "./drafts.js?v=draft1";
 import {
   installReturn,
   clearPositions,
   resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=resume1";
+} from "./return.js?v=draft1";
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=resume1";
+import { initPanels } from "./panels.js?v=draft1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -198,6 +199,7 @@ async function show() {
         try {
           await reset();
           clearPositions();
+          clearDrafts();
         } catch (err) {
           busy = false;
           alert(err.message);
@@ -233,10 +235,11 @@ async function show() {
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=resume1"),
+      (x) => import("./" + x + ".js?v=draft1"),
     ),
   );
   phoneLayout(path);
+  if (user) installDrafts(user, path);
   if (user && (await restoreScroll())) return;
   if (location.hash)
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -281,6 +284,7 @@ async function submit(e) {
   if (form.method === "get") {
     if (document.querySelector("main").dataset.panel)
       f.panel = document.querySelector("main").dataset.panel;
+    completed(form);
     location.assign(route(path + "?" + new URLSearchParams(f)));
     return;
   }
@@ -348,6 +352,7 @@ async function submit(e) {
     }
     if (user && !d.active) logout();
     else await save(d);
+    completed(form);
     if (!user) {
       const profile =
         d.active === "guest" ? guest : d.users.find((u) => u.id === d.active);
