@@ -1,3 +1,4 @@
+import {record,reverse,panel,confirmStock} from "./controls.js?v=100";
 import { serviceTools } from "./service-tools.js?v=review1";
 import { actionName, describeEvent } from "./journal.js?v=review1";
 import { ticket, purchaseHint, recommendations } from "./ticket.js?v=review1";
@@ -32,7 +33,7 @@ import {
   columns,
   readRows,
   loginFields,
-} from "./ui.js";
+} from "./ui.js?v=100";
 import {
   load,
   save,
@@ -194,6 +195,8 @@ async function show() {
         "Изменений пока нет.") +
       "</section>";
   else body = section(path).render({ db, path, q, user });
+  if(user?.role==="owner" && path==="/audit")body+=panel(db,h,"Учебная база · IndexedDB · данные прочитаны");
+  if(user?.role==="owner" && path==="/" && !db.initialStockCheck)body='<p><a href="/audit">Первоначальная настройка · начать</a></p>'+body;
   const doc = new DOMParser().parseFromString(
     layout(
       { session: { token: "demo" }, user, path, version: 1, demo: true, db },
@@ -311,7 +314,7 @@ async function excel() {
   if (!window.ExcelJS)
     await new Promise((ok, no) => {
       const s = document.createElement("script");
-      s.src = "./exceljs.min.js";
+      s.src = "./exceljs.min.js?v=100";
       s.onload = ok;
       s.onerror = () =>
         no(
@@ -396,7 +399,7 @@ async function download(p) {
     json = p.has("json") || k === "backup";
   let data;
   if (k === "backup") {
-    const { profiles, active, users, audit, ...rest } = db;
+    const { profiles, active, users, audit, postings, initialStockCheck, ...rest } = db;
     data = rest;
   } else data = p.has("blank") ? [] : rows(db, k);
   if (!json) await excel();
@@ -478,7 +481,10 @@ async function submit(e) {
       } else if (path === "/exchange") {
         const data = await importFile(d, f.kind, f.file);
         to = "/exchange?done=" + data.length;
-      } else to = section(path).act({ db: d, path, user, f }) || path;
+      } else if(path==="/audit" && f.action==="confirmStock")confirmStock(d,user);
+      else if(path==="/audit" && f.action==="reverse")reverse(d,user,f);
+      else to = section(path).act({ db: d, path, user, f }) || path;
+      record(db,d,user,path,f);
       d.audit.unshift(
         [
           new Date().toLocaleString("ru-RU"),
