@@ -40,8 +40,14 @@ function assign(el, v) {
     el.value = v;
 }
 
+export function draftBase(user, path) {
+  return prefix + JSON.stringify([user.id, user.role, path]) + ".";
+}
 export function installDrafts(user, path) {
-  const base = prefix + JSON.stringify([user.id, user.role, path]) + ".";
+  const base = draftBase(user, path);
+  const pending = sessionStorage.getItem("mt.openDraft");
+  sessionStorage.removeItem("mt.openDraft");
+  let target;
   const query = new URLSearchParams(location.search);
   const main = document.querySelector("main");
   const sessions = new WeakMap();
@@ -115,6 +121,8 @@ export function installDrafts(user, path) {
       const data = {
         values: Object.fromEntries(saved.map((el) => [el.name, value(el)])),
         lines: lines?.children.length,
+        updated: Date.now(),
+        panel: main.dataset.panel,
       };
       try {
         localStorage.setItem(key, JSON.stringify(data));
@@ -181,6 +189,7 @@ export function installDrafts(user, path) {
     } catch {}
     if (data?.values) {
       session.apply(data);
+      if (key === pending) target = form;
       session.status("Черновик восстановлен");
     }
   }
@@ -198,6 +207,31 @@ export function installDrafts(user, path) {
       if (form?.method === "get") completed(form);
     }
   });
+  if (pending?.startsWith(base)) {
+    if (!target)
+      main.insertAdjacentHTML(
+        "afterbegin",
+        '<p role="status">Форма больше недоступна. Черновик остался в разделе «Черновики».</p>',
+      );
+    else {
+      target
+        .closest("tr")
+        ?.dispatchEvent(new Event("reveal-draft", { bubbles: true }));
+      for (
+        let d = target.closest("details");
+        d;
+        d = d.parentElement.closest("details")
+      )
+        d.open = true;
+      for (const d of target.querySelectorAll("details")) d.open = true;
+      target.classList.add("continued-draft");
+      target.tabIndex = -1;
+      requestAnimationFrame(() => {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      });
+    }
+  }
   window.addEventListener("storage", (e) => {
     if (e.key?.startsWith("mt.resume.") && e.newValue === null) stopped = true;
   });

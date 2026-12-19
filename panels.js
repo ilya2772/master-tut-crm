@@ -349,6 +349,13 @@ export function paginate(list, key) {
       range.textContent = start + 1 + "–" + end + " из " + n;
     }
   }
+  list.addEventListener("reveal-draft", (event) => {
+    const i = Array.from(rows).indexOf(event.target);
+    if (i >= 0) {
+      page = Math.floor(i / Number(picker.value));
+      paint();
+    }
+  });
   narrow.addEventListener("change", paint);
   if (!preferences.has(key)) preferences.set(key, []);
   const group = preferences.get(key);

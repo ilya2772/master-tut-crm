@@ -1,13 +1,14 @@
-import { installDrafts, clearDrafts, completed } from "./drafts.js?v=draft1";
+import { draftList } from "./draft-list.js?v=list1";
+import { installDrafts, clearDrafts, completed } from "./drafts.js?v=list1";
 import {
   installReturn,
   clearPositions,
   resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=draft1";
+} from "./return.js?v=list1";
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=draft1";
+import { initPanels } from "./panels.js?v=list1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -136,6 +137,9 @@ async function weekly() {
       .join("")
   );
 }
+const allowed = (role, p) =>
+  p === "/drafts" ||
+  ((Object.hasOwn(routes, p) || p === "/weekly") && can(role, p));
 async function show() {
   db = await load();
   user =
@@ -143,13 +147,11 @@ async function show() {
       ? guest
       : db.users.find((u) => u.id === db.active && !u.disabled);
   if (!user) path = "/login";
-  else if (
-    (!Object.hasOwn(routes, path) && path !== "/weekly") ||
-    !can(user.role, path)
-  )
+  else if (!allowed(user.role, path))
     path = user.role === "master" ? "/repairs" : "/";
   let body;
   if (!user) body = login();
+  else if (path === "/drafts") body = "<h1>Черновики</h1>";
   else if (path === "/weekly") body = await weekly();
   else if (path === "/team") body = team(db);
   else if (path === "/exchange")
@@ -170,11 +172,25 @@ async function show() {
     "text/html",
   );
   document.title =
-    (routes[path] || (user ? "Еженедельные закупки" : "Вход")) +
+    (path === "/drafts"
+      ? "Черновики"
+      : routes[path] || (user ? "Еженедельные закупки" : "Вход")) +
     " · Мастер Тут";
   document.body.replaceChildren(...doc.body.childNodes);
   document.body.dataset.path = path;
   if (user) {
+    document
+      .querySelector("nav")
+      .insertAdjacentHTML(
+        "afterbegin",
+        '<a href="/drafts"><svg viewBox="0 0 24 24"><path d="M12 4H4v16h16v-8M9 15l1-4L19 2l3 3-9 9z"/></svg>Черновики</a>',
+      );
+    if (path === "/drafts") {
+      document
+        .querySelector('nav a[href="/drafts"]')
+        .setAttribute("aria-current", "page");
+      draftList(user, db, routes, can);
+    }
     if (user.role !== "master")
       document
         .querySelector("nav")
@@ -235,7 +251,7 @@ async function show() {
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=draft1"),
+      (x) => import("./" + x + ".js?v=list1"),
     ),
   );
   phoneLayout(path);
@@ -356,16 +372,7 @@ async function submit(e) {
     if (!user) {
       const profile =
         d.active === "guest" ? guest : d.users.find((u) => u.id === d.active);
-      if (
-        resumeLogin(
-          profile,
-          d,
-          (p) =>
-            (Object.hasOwn(routes, p) || p === "/weekly") &&
-            can(profile.role, p),
-        )
-      )
-        return;
+      if (resumeLogin(profile, d, (p) => allowed(profile.role, p))) return;
     }
     const dest = new URL(route(to), location.href);
     const panel = {
