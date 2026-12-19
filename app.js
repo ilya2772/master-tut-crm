@@ -1,4 +1,4 @@
-import { installDraftMenu } from "./draft-list.js?v=filter1";
+import { installDraftMenu } from "./draft-list.js?v=bulk1";
 import { installDrafts, clearDrafts, completed } from "./drafts.js?v=count1";
 import {
   installReturn,
@@ -6,7 +6,7 @@ import {
   resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=filter1";
+} from "./return.js?v=bulk1";
 import { phoneLayout } from "./phone.js?v=phone1";
 import { initPanels } from "./panels.js?v=filter1";
 import * as inv from "./inventory.js";

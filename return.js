@@ -228,6 +228,7 @@ export function installReturn(user, path) {
     if (a.closest("main") && new URL(a.href).searchParams.has("id"))
       transfer(a.href, { href: location.href, owner: user.id });
   });
+  window.addEventListener("remember-view", remember);
   let timer;
   function schedule() {
     clearTimeout(timer);

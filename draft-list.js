@@ -169,7 +169,14 @@ export function installDraftMenu(user, db, routes, can, showList) {
   });
   for (const item of items) {
     const row = body.insertRow();
-    const label = row.insertCell();
+    const cell = row.insertCell();
+    const label = document.createElement("label");
+    label.className = "draft-choice";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.autocomplete = "off";
+    label.append(checkbox);
+    cell.append(label);
     const title = document.createElement("strong");
     title.textContent = item.title;
     label.append(title);
@@ -194,22 +201,29 @@ export function installDraftMenu(user, db, routes, can, showList) {
       sessionStorage.setItem("mt.openDraft", item.key);
       location.assign("?" + item.query);
     };
-    remove.onclick = () => {
-      if (
-        !confirm(
-          "Удалить черновик «" +
-            item.title +
-            "»? Восстановить его не получится.",
-        )
-      )
-        return;
-      if (localStorage.getItem(item.key) !== item.raw)
-        alert("Черновик изменился в другой вкладке. Список обновится.");
-      else localStorage.removeItem(item.key);
-      location.reload();
-    };
+    remove.onclick = () => removeDrafts([item]);
   }
   return () => setupFilters(section, items);
+}
+
+function removeDrafts(items) {
+  if (!items.length) return;
+  const question =
+    items.length === 1
+      ? "Удалить черновик «" + items[0].title + "»?"
+      : "Удалить выбранные черновики (" + items.length + ")?";
+  if (!confirm(question + " Восстановить удалённые данные не получится."))
+    return;
+  // Check the whole selection before removing anything.
+  if (items.some((item) => localStorage.getItem(item.key) !== item.raw)) {
+    alert(
+      "Список изменился в другой вкладке. Ничего не удалено. Проверьте обновлённый список.",
+    );
+  } else {
+    for (const item of items) localStorage.removeItem(item.key);
+  }
+  window.dispatchEvent(new Event("remember-view"));
+  location.reload();
 }
 
 function normalize(text) {
@@ -241,18 +255,47 @@ function setupFilters(section, items) {
   search.value = saved?.text || "";
   if (sections.has(saved?.path)) select.value = saved.path;
   const rows = items.map((item, index) => ({
+    item,
     row: body.rows[index],
+    checkbox: body.rows[index].querySelector("input[type=checkbox]"),
     path: item.path,
     text: normalize([item.title, item.detail, item.section].join(" ")),
   }));
+  const toolbar = document.createElement("div");
+  toolbar.className = "draft-bulk";
+  toolbar.innerHTML = `<label><input type="checkbox" autocomplete="off">Выбрать все найденные</label>
+    <output aria-live="polite"></output>
+    <button type="button" disabled>Удалить выбранные</button>`;
+  section.prepend(toolbar);
+  const all = toolbar.querySelector("input");
+  const count = toolbar.querySelector("output");
+  const remove = toolbar.querySelector("button");
+  let matches = [];
+  const selected = () => matches.filter((entry) => entry.checkbox.checked);
+  function updateSelection() {
+    const n = selected().length;
+    all.checked = n > 0 && n === matches.length;
+    all.indeterminate = n > 0 && n < matches.length;
+    count.textContent = "Выбрано " + n;
+    remove.disabled = !n;
+  }
+  all.onchange = () => {
+    for (const entry of matches) entry.checkbox.checked = all.checked;
+    updateSelection();
+  };
+  body.addEventListener("change", updateSelection);
+  remove.onclick = () => removeDrafts(selected().map((entry) => entry.item));
   const repaint = paginate(table, "mt.rows./drafts..0");
   function apply(firstPage = true) {
     const words = normalize(search.value).split(/\s+/);
-    const matches = rows.filter(
+    // Never delete a selection hidden by a new filter.
+    for (const entry of matches) entry.checkbox.checked = false;
+    matches = rows.filter(
       (item) =>
         (!select.value || item.path === select.value) &&
         words.every((word) => item.text.includes(word)),
     );
+    updateSelection();
     body.replaceChildren(...matches.map((item) => item.row));
     section.hidden = !matches.length;
     status.textContent = matches.length
