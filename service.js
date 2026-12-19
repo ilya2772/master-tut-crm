@@ -1,4 +1,5 @@
 const uid=()=>crypto.randomUUID();
+import { trackLots, signedCost } from "./lots.js";
 const branches = ["Гончарная, 2", "Якубовского, 23"],
   stages = [
     "Принят",
@@ -166,7 +167,39 @@ export function act({ db, user, path, f }) {
     return "/clients?id=" + id;
   }
   if (path === "/finance") {
-    check(owner && a === "cash");
+    check(owner);
+    if (a === "planPayment" || a === "settle") {
+      schedulePayment(db, f);
+      return path;
+    }
+    if (a === "openShift" || a === "closeShift") {
+      const branch = number(f.branch, 1),
+        value = money(f.amount);
+      const shifts = (db.shifts ??= []),
+        active = shifts.find((x) => x.branch === branch && !x.closed);
+      if (a === "openShift") {
+        check(!active, "Смена уже открыта");
+        shifts.push({
+          id: uid(),
+          branch,
+          opening: value,
+          start: db.cash.length,
+          opened: minskNow(),
+          by: user.name,
+        });
+      } else {
+        check(active && active.id === f.id, "Обновите данные смены");
+        const totals = shiftTotals(db, active);
+        Object.assign(active, totals, {
+          closed: minskNow(),
+          actual: value,
+          difference: value - totals.expected,
+          closedBy: user.name,
+        });
+      }
+      return path;
+    }
+    check(a === "cash");
     let amount = money(f.amount);
     check(amount > 0);
     db.cash.push(
@@ -177,6 +210,7 @@ export function act({ db, user, path, f }) {
         number(f.branch, 1),
       ),
     );
+    db.cash.at(-1).method = paymentMethod(f);
     return path;
   }
   check(["/repairs", "/schedule", "/delivery"].includes(path));
@@ -187,6 +221,11 @@ export function act({ db, user, path, f }) {
       client: client.id,
       device: text(f.device),
       fault: text(f.fault),
+      kit: text(f.kit, 0),
+      condition: text(f.condition, 0),
+      power: number(f.power || 0, 2),
+      due: f.due ? date(f.due) : "",
+      accepted: day(),
       branch: number(f.branch, 1),
       stage: 0,
       labor: 0,
@@ -214,6 +253,7 @@ export function act({ db, user, path, f }) {
   let r = get(db.repairs, f.id),
     b = r.branch,
     ref = "Р-" + r.id;
+  const before = total(r);
   let route = "/repairs?id=" + r.id,
     note = "",
     trips = db.trips.filter((t) => t.repair === r.id),
@@ -276,6 +316,32 @@ export function act({ db, user, path, f }) {
     }
     note = t.id + " · " + shipping[t.status] + " · " + t.date + " " + t.slot;
     route = "/delivery?id=" + t.id;
+  } else if (a === "contact") {
+    const channel = text(f.channel),
+      kind = text(f.kind);
+    check(["Звонок", "SMS", "Telegram"].includes(channel));
+    check(
+      (kind === "Готовность" && r.stage === 4) ||
+        (kind === "Долг" && r.stage >= 3 && debt(r) > 0) ||
+        (kind === "Забрать технику" && r.stage === 4) ||
+        (kind === "Разговор" && channel === "Звонок"),
+      "Проверьте этап и долг",
+    );
+    check(channel === "Звонок" || db.demo === true, "Внешние каналы отключены");
+    const message =
+      kind === "Разговор"
+        ? text(f.comment)
+        : kind === "Долг"
+          ? "К оплате по заказу №" + r.id + " · " + byn(debt(r))
+          : "Заказ №" + r.id + " готов. Получение · " + branches[b];
+    note =
+      (channel === "Звонок" ? "Запись звонка" : "Тест без отправки") +
+      " · " +
+      channel +
+      " · " +
+      kind +
+      " · " +
+      message;
   } else if (a === "pay") {
     let amount = money(f.amount);
     check(
@@ -284,10 +350,16 @@ export function act({ db, user, path, f }) {
     );
     r.paid += amount;
     db.cash.push(entry(amount, "Оплата ремонта", ref, b));
+    db.cash.at(-1).method = paymentMethod(f);
     note = "Получено " + byn(amount);
   } else {
     check(r.stage < 5, "Ремонт завершён");
     switch (a) {
+      case "quote":
+        check(r.stage === 2, "Изменение возможно при согласовании");
+        r.labor = money(f.labor);
+        note = "Новая оценка · " + text(f.reason);
+        break;
       case "plan":
         plan(db, r, f);
         note = "Запись " + r.date + " " + r.time;
@@ -362,6 +434,7 @@ export function act({ db, user, path, f }) {
             price: x.price,
             cost: p.cost,
           });
+          trackLots(db, p);
           note = "Установка · " + p.name;
         }
         break;
@@ -373,10 +446,12 @@ export function act({ db, user, path, f }) {
         throw Error("Неизвестное действие");
     }
   }
+  if (total(r) !== before) note += " · " + byn(before) + " → " + byn(total(r));
   r.events.push(day() + " · " + user.name + " · " + note);
   return route;
 }
 function finish(r) {
+  r.issued = day();
   r.stage = 5;
   r.until = day(r.warranty);
 }
@@ -589,6 +664,7 @@ export function render({ db, path, q = {}, user }) {
       card("Поступления", byn(cash(1))) +
       card("Расходы", byn(-cash(-1))) +
       card("Изменение кассы", byn(cash(1) + cash(-1))) +
+      management(db, transactions, q) +
       "</div>" +
       card(
         "Ручная операция",
@@ -599,6 +675,7 @@ export function render({ db, path, q = {}, user }) {
             select("Точка", "branch", branches) +
             field("Категория", "category") +
             field("Основание", "note") +
+            methodField() +
             amount("Сумма", "amount"),
           "Провести",
           true,
@@ -612,7 +689,7 @@ export function render({ db, path, q = {}, user }) {
       card(
         "Движение денег",
         grid(
-          ["Дата", "Основание", "Категория", "Точка", "Сумма"],
+          ["Дата", "Основание", "Категория", "Точка", "Способ", "Сумма"],
           transactions
             .reverse()
             .map((t) => [
@@ -620,6 +697,7 @@ export function render({ db, path, q = {}, user }) {
               e(t.ref),
               e(t.category),
               branches[t.branch],
+              e(methods[t.method] || "Не указан"),
               byn(t.amount),
             ]),
         ),
@@ -739,6 +817,18 @@ export function render({ db, path, q = {}, user }) {
                 field("Техника и модель", "device", parent?.device) +
                 field("Серийный номер", "serial", parent?.serial, "text", "") +
                 field("Неисправность", "fault") +
+                '<details style="grid-column:1/-1;max-height:17vh;overflow:auto"><summary>Состояние и срок выдачи</summary>' +
+                field("Комплектация", "kit", "", "text", "") +
+                field(
+                  "Корпус, экран, следы влаги",
+                  "condition",
+                  "",
+                  "text",
+                  "",
+                ) +
+                select("Питание", "power", powerStates) +
+                field("Обещанная выдача", "due", "", "date", "") +
+                "</details>" +
                 select("Мастерская", "branch", branches, parent?.branch) +
                 planFields() +
                 hidden("parent", q.parent),
@@ -821,6 +911,56 @@ export function render({ db, path, q = {}, user }) {
       : "";
   return (
     heading("Ремонт № " + id, link(path, "Все ремонты")) +
+    '<div class="repair-paper"><h1>' +
+    (k === 4 || k === 5 ? "Акт выполненных работ" : "Квитанция о приёме") +
+    " № " +
+    e(id) +
+    "</h1>" +
+    "<p>Мастер Тут · " +
+    branches[b] +
+    " · " +
+    e(r.accepted || r.events[0]?.slice(0, 10)) +
+    "</p><p>" +
+    e(c.name) +
+    " · " +
+    e(c.phone) +
+    "</p><p>" +
+    e(
+      [
+        r.device,
+        r.serial,
+        r.fault,
+        r.kit,
+        r.condition,
+        powerStates[r.power || 0],
+        r.diagnosis,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ) +
+    "</p>" +
+    r.parts
+      .filter((x) => x.used)
+      .map(
+        (x) =>
+          "<p>" +
+          e(x.name) +
+          " × " +
+          x.qty +
+          " · " +
+          byn(x.qty * x.price) +
+          "</p>",
+      )
+      .join("") +
+    "<p>Работа " +
+    byn(r.labor) +
+    " · Всего " +
+    byn(total(r)) +
+    " · Оплачено " +
+    byn(r.paid) +
+    "</p><p>Гарантия, дней · " +
+    r.warranty +
+    "</p><br>Мастер ______________ Клиент ______________</div>" +
     card(
       e(r.device) + " " + badge(stages[k]),
       link("/clients?id=" + c.id, c.name) +
@@ -831,9 +971,33 @@ export function render({ db, path, q = {}, user }) {
         "<p>" +
         e([r.serial, r.fault, r.diagnosis].filter(Boolean).join(" · ")) +
         "</p>" +
+        "<p>" +
+        e(
+          [
+            r.kit,
+            r.condition,
+            powerStates[r.power || 0],
+            r.due && (late(r) ? "Просрочено с " : "Выдача ") + r.due,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ) +
+        "</p>" +
+        (user.role === "owner"
+          ? "Себестоимость установленных деталей · " + byn(partsCost(db, r))
+          : "") +
         (r.parent ? "Гарантия по " + repair(get(rs, r.parent)) : "") +
         '<div class="row">' +
         action +
+        (k === 2
+          ? form(
+              "quote",
+              id,
+              amount("Новая стоимость работ", "labor", r.labor) +
+                field("Причина", "reason"),
+              "Изменить оценку",
+            )
+          : "") +
         (k < 4 && !active && !r.parts.length && !r.paid
           ? form("cancel", id, "", "Отменить ремонт")
           : "") +
@@ -888,7 +1052,12 @@ export function render({ db, path, q = {}, user }) {
     ) +
     card(
       "К оплате · " + byn(debt(r)),
-      "Работа " +
+      (k !== 6
+        ? '<button type="button" data-waybill>' +
+          (k === 4 || k === 5 ? "Печать акта" : "Печать квитанции") +
+          "</button>"
+        : "") +
+        "Работа " +
         byn(r.labor) +
         " · Установлено " +
         byn(total(r) - r.labor) +
@@ -898,7 +1067,7 @@ export function render({ db, path, q = {}, user }) {
           ? form(
               "pay",
               id,
-              amount("Оплата", "amount", debt(r)),
+              methodField() + amount("Оплата", "amount", debt(r)),
               "Принять оплату",
               true,
             )
@@ -916,9 +1085,32 @@ export function render({ db, path, q = {}, user }) {
     ) +
     card(
       "История",
-      (k < 5
-        ? form("note", id, field("Комментарий", "note"), "Добавить")
-        : "") +
+      form(
+        "contact",
+        id,
+        select(
+          "Канал",
+          "channel",
+          ["Звонок", ...(db.demo ? ["SMS", "Telegram"] : [])].map((x) => [
+            x,
+            x,
+          ]),
+        ) +
+          select(
+            "Повод",
+            "kind",
+            [
+              "Разговор",
+              ...(k === 4 ? ["Готовность", "Забрать технику"] : []),
+              ...(k >= 3 && debt(r) > 0 ? ["Долг"] : []),
+            ].map((x) => [x, x]),
+          ) +
+          field("Итог разговора", "comment", "", "text", ""),
+        db.demo ? "Записать звонок или тест без отправки" : "Записать звонок",
+      ) +
+        (k < 5
+          ? form("note", id, field("Комментарий", "note"), "Добавить")
+          : "") +
         grid(
           ["События"],
           r.events
@@ -980,5 +1172,311 @@ function booking(r, c) {
       true,
     ) +
     "</details>"
+  );
+}
+
+const powerStates = ["Питание не проверено", "Включается", "Не включается"];
+const methods = { cash: "Наличные", card: "Карта" };
+const methodField = () =>
+  select("Способ оплаты", "method", Object.entries(methods));
+const paymentMethod = (f) => (f.method === "card" ? "card" : "cash");
+const late = (r) => r.stage < 5 && r.due && r.due < day();
+const partsCost = (db, r) =>
+  db.movements.reduce(
+    (n, m) =>
+      m.type === "repair" && m.ref === "Р-" + r.id ? n - signedCost(m) : n,
+    0,
+  );
+function shiftTotals(db, x) {
+  const result = { expected: x.opening, card: 0, unknown: 0 };
+  for (const t of db.cash.slice(x.start)) {
+    if (t.branch !== x.branch) continue;
+    result[
+      t.method === "cash"
+        ? "expected"
+        : t.method === "card"
+          ? "card"
+          : "unknown"
+    ] += t.amount;
+  }
+  return result;
+}
+function management(db, transactions, q) {
+  const within = (d) => d && (!q.from || d >= q.from) && (!q.to || d <= q.to);
+  const shifts = db.shifts || [];
+  return branches
+    .map((name, b) => {
+      const list = db.repairs.filter((r) => r.branch === b),
+        active = list.filter((r) => r.stage < 5);
+      const shift = shifts.find((x) => x.branch === b && !x.closed);
+      const rows = transactions.filter((t) => t.branch === b);
+      const net = (method) =>
+        byn(
+          rows.reduce(
+            (n, t) => n + ((t.method || "unknown") === method ? t.amount : 0),
+            0,
+          ),
+        );
+      const issued = list.filter((r) => r.stage === 5 && within(r.issued));
+      let revenue = 0,
+        margin = 0;
+      for (const m of db.movements) {
+        if (
+          m.branch !== b ||
+          m.history ||
+          !within(m.date) ||
+          !["sale", "return"].includes(m.type)
+        )
+          continue;
+        revenue -= m.qty * m.price;
+        margin -= m.qty * m.price - signedCost(m);
+      }
+      for (const r of issued) {
+        revenue += total(r);
+        margin += total(r) - partsCost(db, r);
+      }
+      const totals = shift && shiftTotals(db, shift);
+      return (
+        '<details class="card" style="grid-column:1/-1;min-width:0;max-height:40vh;overflow:auto"><summary>' +
+        name +
+        " · показатели и смена</summary>" +
+        grid(
+          ["За период", "Итого"],
+          [
+            ["Принято", list.filter((r) => within(r.accepted)).length],
+            ["Выдано", issued.length],
+            ["Выручка", byn(revenue)],
+            ["Валовая прибыль", byn(margin)],
+            ["Наличные · движение", net("cash")],
+            ["Карта · движение", net("card")],
+            ["Без способа", net("unknown")],
+          ],
+        ) +
+        "<small>Без импортных продаж и ремонтов без даты соответствующего события. Расходы и зарплаты из валовой прибыли не вычитаются.</small><h3>Сейчас</h3>" +
+        grid(
+          ["Контроль", "Заказы"],
+          [
+            ["Согласование", active.filter((r) => r.stage === 2)],
+            ["Просрочено", active.filter(late)],
+            ["Ожидают выдачи", active.filter((r) => r.stage === 4)],
+          ].map(([label, rs]) => [
+            label + " · " + rs.length,
+            rs.map(repair).join("<br>"),
+          ]),
+        ) +
+        grid(
+          ["Мастер", "В работе"],
+          [...new Set(active.map((r) => r.master))].map((id) => [
+            e(db.users.find((u) => u.id === id)?.name || "Без назначения"),
+            active.filter((r) => r.master === id).length,
+          ]),
+        ) +
+        "<h3>Кассовая смена</h3>" +
+        (shift
+          ? "Открыта " +
+            e(shift.opened) +
+            " · " +
+            e(shift.by) +
+            "<p>Ожидается наличными " +
+            byn(totals.expected) +
+            " · карта " +
+            byn(totals.card) +
+            " · не распределено " +
+            byn(totals.unknown) +
+            "</p>" +
+            form(
+              "closeShift",
+              shift.id,
+              hidden("branch", b) + amount("Факт наличными", "amount"),
+              "Закрыть смену",
+            )
+          : form(
+              "openShift",
+              "",
+              hidden("branch", b) + amount("Наличные на начало", "amount"),
+              "Открыть смену",
+            )) +
+        grid(
+          ["Закрытие", "Факт", "Расхождение", "Без способа"],
+          shifts
+            .filter((x) => x.branch === b && x.closed)
+            .reverse()
+            .map((x) => [
+              e(x.closed),
+              byn(x.actual),
+              byn(x.difference),
+              byn(x.unknown),
+            ]),
+        ) +
+        ledger(db, b, within, margin, issued) +
+        "</details>"
+      );
+    })
+    .join("");
+}
+
+const expenseTypes = [
+  "Аренда",
+  "Налоги",
+  "Постоянные расходы",
+  "Зарплата",
+  "Прочие расходы",
+  "Ожидаемое поступление",
+];
+function schedulePayment(db, f) {
+  const list = (db.obligations ??= []);
+  if (f.action === "settle") {
+    const x = get(list, f.id);
+    check(!x.paid, "Платёж уже проведён");
+    const t = entry(x.amount, x.category, x.note, x.branch);
+    t.method = paymentMethod(f);
+    x.paid = t.id;
+    db.cash.push(t);
+    return;
+  }
+  const branch = number(f.branch, 1),
+    type = number(f.type, expenseTypes.length - 1);
+  const due = date(f.due),
+    note = text(f.note);
+  let value = money(f.amount);
+  const item = { id: uid(), branch, due, note, category: expenseTypes[type] };
+  if (type === 3) {
+    const master = get(db.users, f.employee),
+      month = due.slice(0, 7);
+    check(
+      !list.some(
+        (x) =>
+          x.employee === master.id &&
+          x.branch === branch &&
+          x.due.startsWith(month),
+      ),
+      "Начисление за этот месяц уже есть",
+    );
+    const percent = number(f.percent, 100);
+    const base = db.repairs.reduce(
+      (n, r) =>
+        r.branch === branch &&
+        r.stage === 5 &&
+        r.master === master.id &&
+        r.issued?.startsWith(month)
+          ? n + r.labor
+          : n,
+      0,
+    );
+    Object.assign(item, {
+      employee: master.id,
+      percent,
+      base,
+      fixed: value,
+      note:
+        master.name +
+        " · " +
+        note +
+        " · " +
+        byn(value) +
+        " + " +
+        percent +
+        "% от " +
+        byn(base),
+    });
+    value += Math.round((base * percent) / 100);
+  }
+  check(value > 0, "Нужна положительная сумма");
+  item.amount = type === 5 ? value : -value;
+  list.push(item);
+}
+function ledger(db, b, within, margin, issued) {
+  const list = (db.obligations || [])
+    .filter((x) => x.branch === b)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const expenses = list.reduce(
+    (n, x) => (within(x.due) && x.amount < 0 ? n - x.amount : n),
+    0,
+  );
+  const loss = db.movements.reduce(
+    (n, m) =>
+      m.branch === b && within(m.date) && ["write", "defect"].includes(m.type)
+        ? n - signedCost(m)
+        : n,
+    0,
+  );
+  const pending = list.filter((x) => !x.paid);
+  const open = (sign) =>
+    pending.reduce(
+      (n, x) => (x.amount * sign > 0 ? n + x.amount * sign : n),
+      0,
+    );
+  const repairDebt = db.repairs.reduce(
+    (n, r) =>
+      r.branch === b && r.stage >= 3 && r.stage <= 5
+        ? n + Math.max(0, debt(r))
+        : n,
+    0,
+  );
+  return (
+    "<h3>Начисления за период</h3>" +
+    grid(
+      ["Статья", "Сумма"],
+      [
+        ["Расходы по плану", byn(expenses)],
+        ["Списания и брак", byn(loss)],
+        ["Расчётная чистая прибыль", byn(margin - expenses - loss)],
+      ],
+    ) +
+    "<small>Расходы учитываются по сроку платежа. Заносите аренду, налоги и зарплату в план один раз за месяц. Ручные операции меняют только кассу. Для точного итога нужны все начисления.</small>" +
+    grid(
+      ["Мастер", "Выдано", "Валовая прибыль"],
+      [...new Set(issued.map((r) => r.master))].map((id) => {
+        const jobs = issued.filter((r) => r.master === id);
+        return [
+          e(db.users.find((u) => u.id === id)?.name || "Без назначения"),
+          jobs.length,
+          byn(jobs.reduce((n, r) => n + total(r) - partsCost(db, r), 0)),
+        ];
+      }),
+    ) +
+    "<h3>План платежей · все даты</h3>" +
+    grid(
+      ["К получению", "К оплате", "Прогноз изменения денег"],
+      [
+        [
+          byn(open(1) + repairDebt),
+          byn(open(-1)),
+          byn(open(1) + repairDebt - open(-1)),
+        ],
+      ],
+    ) +
+    "<small>Включены долги по ремонтам. Не дублируйте их в плане. Зарплата фиксируется при начислении за месяц срока платежа по уже выданным заказам этой точки.</small>" +
+    form(
+      "planPayment",
+      "",
+      hidden("branch", b) +
+        select("Статья", "type", expenseTypes) +
+        field("Срок", "due", day(), "date") +
+        field("Основание", "note") +
+        amount("Сумма или оклад", "amount") +
+        select("Для зарплаты", "employee", [
+          ["", "Выберите сотрудника"],
+          ...db.users.map((u) => [u.id, u.name]),
+        ]) +
+        field("% работ", "percent", 0, "number", 'min="0" max="100"'),
+      "Добавить в план",
+    ) +
+    grid(
+      ["Срок", "Статья", "Сумма", "Расчёт"],
+      list.map((x) => [
+        e(x.due) + (x.due < day() && !x.paid ? " · просрочено" : ""),
+        e(x.category + " · " + x.note),
+        byn(x.amount),
+        x.paid
+          ? "Проведено"
+          : form(
+              "settle",
+              x.id,
+              methodField(),
+              x.amount > 0 ? "Получить" : "Оплатить",
+            ),
+      ]),
+    )
   );
 }

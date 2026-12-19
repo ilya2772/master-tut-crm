@@ -33,3 +33,56 @@
     recalc();
   }
 }
+
+for (const form of document.querySelectorAll(
+  "form:has(input[name=action]:is([value=stock],[value=sell]))",
+)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Сканировать";
+  const first = form.querySelector("select[name=productId]");
+  const lines = form.querySelector(".invLines");
+  form
+    .querySelector("button.primary,button[type=submit],button:not([type])")
+    .before(button);
+  button.onclick = () => {
+    const code = prompt("Сканируйте штрихкод или введите артикул")?.trim();
+    if (!code) return;
+    const matches = [...first.options].filter(
+      (o) => o.dataset.code === code || o.dataset.sku === code,
+    );
+    if (matches.length !== 1)
+      return alert(
+        matches.length ? "Найдено несколько товаров" : "Товар не найден",
+      );
+    const id = matches[0].value;
+    if (lines) {
+      if (
+        !lines.dispatchEvent(
+          new CustomEvent("ticket-add", { detail: id, cancelable: true }),
+        )
+      )
+        return;
+      const rows = [...lines.children];
+      const same = rows.find((row) => row.querySelector("select").value === id);
+      if (same) {
+        const qty = same.querySelector("input");
+        qty.value = String(Number(qty.value) + 1);
+        qty.dispatchEvent(new Event("input", { bubbles: true }));
+        return;
+      }
+      let row = rows.find((row) => !row.querySelector("select").value);
+      if (!row) {
+        if (rows.length >= 20) return alert("В чеке уже 20 позиций");
+        form.querySelector("#invAdd").click();
+        row = lines.lastElementChild;
+      }
+      row.querySelector("select").value = id;
+    } else first.value = id;
+    first.dispatchEvent(new Event("input", { bubbles: true }));
+    first.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+}
+document
+  .querySelector("[data-label]")
+  ?.addEventListener("click", () => window.print());

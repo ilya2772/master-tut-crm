@@ -34,3 +34,33 @@
     display: none !important;
   }
 }
+.repair-paper { display: none; }
+@media print {
+  body:has(.repair-paper) main > :not(.repair-paper),
+  body:has(.repair-paper) > :not(#workspace):not(:has(main)) { display: none !important; }
+  body:has(.repair-paper) :is(#workspace,main,.repair-paper) {
+    display: block !important;
+    overflow: visible;
+    height: auto;
+    width: auto;
+    margin: 0;
+    color: black;
+    overflow-wrap: anywhere;
+  }
+}
+@media print {
+  body:has(.price-paper) * { visibility: hidden !important; }
+  body:has(.price-paper) .price-paper,
+  body:has(.price-paper) .price-paper * { visibility: visible !important; }
+  body:has(.price-paper) .price-paper {
+    display: block !important;
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 58mm;
+    padding: 3mm;
+    border: 1px solid;
+    color: black;
+    font-size: 12pt;
+  }
+  .price-paper b { font-size: 20pt; }
+}

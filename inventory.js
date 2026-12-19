@@ -1,11 +1,12 @@
 const uid=()=>crypto.randomUUID();
+import { trackLots, signedCost } from "./lots.js";
 const branches = ["Гончарная, 2", "Якубовского, 23"],
   types = {
     sale: "Продажа",
     repair: "Ремонт",
     return: "Возврат",
     transfer: "Перемещение",
-    write: "Списание",
+    defect: "Брак", vendor: "Возврат поставщику", write: "Списание",
     count: "Инвентаризация",
     in: "Приход",
     receive: "Приёмка",
@@ -91,6 +92,7 @@ function move(db, p, branch, qty, type, ref = uid().slice(0, 12), extra = {}) {
     ref,
     ...extra,
   });
+  trackLots(db,p);
 }
 function pay(db, branch, amount, category, ref) {
   db.cash.push({ id: uid(), date: today(), branch, amount, category, ref });
@@ -257,6 +259,13 @@ export function act({ db, f }) {
   let a = f.action === "stock" ? f.operation : f.action,
     b = num(f.branch ?? 0, 0, 1),
     product = (id) => find(db.products, id);
+  if (a === "acceptTransfer") {
+    const t = find(db.movements, f.id);
+    check(t.type === "transfer" && t.pending && t.qty < 0 && b === 1-t.branch, "Проверьте точку и статус перемещения");
+    move(db, product(t.productId), b, -t.qty, "transfer", t.ref, {original:t.id,cost:t.cost});
+    t.pending = false;
+    return "/stock";
+  }
   if (a === "recommend") {
     let count = 0;
     const moves = new Map(db.products.map((x) => [x.id, []]));
@@ -313,7 +322,7 @@ export function act({ db, f }) {
   if (a === "archive") {
     let p = product(f.id);
     check(
-      !p.stock.some(Boolean) &&
+      !p.stock.some(Boolean) && !db.movements.some(m=>m.pending && m.productId===p.id) &&
         !db.orders.some((o) => o.productId === p.id && o.left),
       "Сначала обнулите остатки и завершите закупки",
     );
@@ -349,6 +358,7 @@ export function act({ db, f }) {
         channel: f.channel === "Онлайн" ? "Онлайн" : "Магазин",
       });
       pay(db, b, n * p.price, "Продажа", ref);
+      db.cash.at(-1).method = f.method==="card"?"card":"cash";
     }
     return "/sales";
   }
@@ -426,10 +436,9 @@ export function act({ db, f }) {
     });
     return "/purchases";
   }
-  check(["count", "transfer", "write", "in"].includes(a));
+  check(["count", "transfer", "write", "in","defect","vendor"].includes(a));
   let ref = clean(f.reason) || uid().slice(0, 8);
-  move(db, p, b, a === "count" ? n - p.stock[b] : a === "in" ? n : -n, a, ref);
-  if (a === "transfer") move(db, p, 1 - b, n, a, ref);
+  move(db, p, b, a === "count" ? n - p.stock[b] : a === "in" ? n : -n, a, ref, a==="transfer"?{pending:true}:{});
   return "/stock";
 }
 const e = (x) =>
@@ -468,10 +477,11 @@ const select = (key, label, options, v = "") =>
   '">' +
   options
     .map(
-      ([id, n]) =>
+      ([id, n, barcode, sku]) =>
         '<option value="' +
         e(id) +
         '" ' +
+        (sku ? 'data-code="'+e(barcode||"")+'" data-sku="'+e(sku)+'" ' : "") +
         (String(id) === String(v) ? "selected" : "") +
         ">" +
         e(n) +
@@ -639,11 +649,11 @@ function report(db, q, products, events, analytics) {
         if (!month) continue;
         month[m.type === "repair" ? "used" : "sold"] += n;
         month.rev += m.price * n;
-        month.profit += (m.price - m.cost) * n;
+        month.profit += m.price * n + signedCost(m);
         if (m.type === "repair") used += n;
         else sold += n;
         rev += m.price * n;
-        profit += (m.price - m.cost) * n;
+        profit += m.price * n + signedCost(m);
         let bucket = Math.floor(
           (((Date.parse(m.date) - Date.parse(from)) / 86400000) * 6) / days,
         );
@@ -958,7 +968,7 @@ function detail(db, p, ev, map) {
     '<p><a href="/goods">← Все товары</a></p>' +
     card(
       e(p.name) + " · " + e(p.sku),
-      marketInfo(p) + goodsForm(db, p) +
+      marketInfo(p) + '<button type="button" data-label>Ценник</button><div class="price-paper" hidden><strong>'+e(p.name)+'</strong><p>'+e(p.sku)+' · '+e(p.barcode)+'</p><b>'+money(p.price)+'</b></div>'+goodsForm(db, p) +
         form("archive", hidden("id", p.id), "В архив / восстановить"),
     ) +
     '<div id="plan">' +
@@ -1039,7 +1049,7 @@ export function render({ db, path, q = {} }) {
         ["", "Выберите товар"],
         ...active.map((p) => [
           p.id,
-          p.name + " · " + p.sku + " · " + money(p.price),
+          p.name + " · " + p.sku + " · " + money(p.price),p.barcode,p.sku,
         ]),
       ]);
   let search =
@@ -1084,7 +1094,7 @@ export function render({ db, path, q = {} }) {
           "stock",
           select("operation", "Операция", [
             ["in", "Приход"],
-            ["write", "Списание"],
+            ["write", "Списание"],["defect","Списать брак"],["vendor","Вернуть поставщику без расчёта"],
             ["count", "Инвентаризация · фактический остаток"],
             ["transfer", "Переместить в другую мастерскую"],
           ]) +
@@ -1093,8 +1103,7 @@ export function render({ db, path, q = {} }) {
             number("qty", "Шт.", 1, 0) +
             field("reason", "Основание"),
           "Провести",
-        ),
-      ) +
+        ) + "<h3>В пути между точками</h3>" + table(["Товар","Получатель","Количество","Приёмка"],db.movements.filter(m=>m.pending && m.type==="transfer").map(m=>[e(map.get(m.productId).name), branches[1-m.branch], -m.qty,form("acceptTransfer",hidden("id",m.id)+hidden("branch",1-m.branch),"Подтвердить получение")])) ) +
       search +
       card(
         "Остатки",
@@ -1155,7 +1164,7 @@ export function render({ db, path, q = {} }) {
   if (path === "/sales") {
     const ticket =
       branch() +
-      select("channel", "Канал", [
+      select("method","Оплата",[["cash","Наличные"],["card","Карта"]])+select("channel", "Канал", [
         ["Магазин", "Магазин"],
         ["Онлайн", "Онлайн"],
       ]) +
