@@ -17,7 +17,7 @@ import {
 } from "./return.js?v=review1";
 import { phoneLayout } from "./phone.js?v=phone1";
 import { initPanels } from "./panels.js?v=review1";
-import * as inv from "./inventory.js?v=ops20";
+import * as inv from "./inventory.js?v=shift21";
 import * as service from "./service.js?v=ops20";
 import {
   layout,

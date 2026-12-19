@@ -94,8 +94,10 @@ function move(db, p, branch, qty, type, ref = uid().slice(0, 12), extra = {}) {
   });
   trackLots(db,p);
 }
-function pay(db, branch, amount, category, ref) {
-  db.cash.push({ id: uid(), date: today(), branch, amount, category, ref });
+const tender = value => value === "card" ? "card" : "cash";
+const tenderField = method => select("method", "Расчёт", [["cash","Наличные"],["card","Карта"]], tender(method));
+function pay(db, branch, amount, category, ref, method) {
+  db.cash.push({ id: uid(), date: today(), branch, amount, category, ref, method:tender(method) });
 }
 function historySale(db, p, b, qty, date, price, cost, ref) {
   db.movements.push({
@@ -354,11 +356,11 @@ export function act({ db, f }) {
       check(n <= p.stock[b] - p.reserved[b], "Недостаточно товара: " + p.name);
     for (let [p, n] of cart) {
       move(db, p, b, -n, "sale", ref, {
+        method: tender(f.method),
         client,
         channel: f.channel === "Онлайн" ? "Онлайн" : "Магазин",
       });
-      pay(db, b, n * p.price, "Продажа", ref);
-      db.cash.at(-1).method = f.method==="card"?"card":"cash";
+      pay(db, b, n * p.price, "Продажа", ref, f.method);
     }
     return "/sales";
   }
@@ -376,7 +378,7 @@ export function act({ db, f }) {
       channel: m.channel,
       client: m.client,
     });
-    pay(db, m.branch, -n * m.price, "Возврат", m.ref);
+    pay(db, m.branch, -n * m.price, "Возврат", m.ref, f.method || m.method);
     return "/sales";
   }
   if (["confirm", "cancel", "receive"].includes(a)) {
@@ -387,7 +389,7 @@ export function act({ db, f }) {
       move(db, product(o.productId), o.branch, n, "receive", o.id, {
         cost: o.cost,
       });
-      pay(db, o.branch, -n * o.cost, "Закупка", o.id);
+      pay(db, o.branch, -n * o.cost, "Закупка", o.id, f.method);
       o.left -= n;
       if (!o.left) o.status = "Получено";
     } else {
@@ -1240,7 +1242,7 @@ export function render({ db, path, q = {} }) {
                   ? "<details><summary>Вернуть</summary>" +
                     form(
                       "return",
-                      hidden("id", m.id) + number("qty", "До " + left, 1),
+                      hidden("id", m.id) + number("qty", "До " + left, 1) + tenderField(m.method),
                       "Вернуть",
                     ) +
                     "</details>"
@@ -1325,7 +1327,7 @@ export function render({ db, path, q = {} }) {
                 : o.left
                   ? form(
                       "receive",
-                      id + number("qty", "Шт.", o.left),
+                      id + number("qty", "Шт.", o.left) + tenderField(),
                       "Принять",
                     )
                   : "—",
