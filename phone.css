@@ -790,3 +790,15 @@
 .draft-list .expires-soon {
   color: #aa3329;
 }
+.draft-tabs button {
+  margin-left: auto;
+  color: #a12121;
+  border: 1px solid #dfbaba;
+  background: white;
+  min-height: 42px;
+}
+@media (max-width: 600px) {
+  .draft-tabs button {
+    width: 100%;
+  }
+}

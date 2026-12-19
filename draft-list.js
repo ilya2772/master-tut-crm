@@ -6,7 +6,7 @@ import {
   trashEntry,
   dayMs,
   retentionMs,
-} from "./drafts.js?v=expiry1";
+} from "./drafts.js?v=clear1";
 
 const names = {
   goods: "Товар",
@@ -180,10 +180,23 @@ export function installDraftMenu(user, db, routes, can, showList) {
       "beforeend",
       '<p class="muted">Черновики удаляются навсегда через 30 дней после перемещения в корзину.</p>',
     );
+  const emptyTrash = document.createElement("button");
+  if (trash && removed.length) {
+    emptyTrash.type = "button";
+    emptyTrash.textContent = "Очистить корзину";
+    emptyTrash.onclick = () => {
+      const current = readDrafts(user, db, routes, can, true);
+      if (!current) return alert("Браузер заблокировал доступ к черновикам.");
+      if (!current.length) return location.reload();
+      changeDrafts(current, "purge", true);
+    };
+    tabs.append(emptyTrash);
+  }
   const deadlines = new Map();
   function updateClock(now) {
     const valid = removed.filter((item) => item.time + retentionMs > now);
     tabs.children[1].textContent = "Корзина (" + valid.length + ")";
+    if (!valid.length) emptyTrash.remove();
     for (const item of valid) {
       const label = deadlines.get(item);
       if (!label) continue;
@@ -276,7 +289,7 @@ export function installDraftMenu(user, db, routes, can, showList) {
   return () => setupFilters(section, items, trash);
 }
 
-function changeDrafts(items, operation) {
+function changeDrafts(items, operation, all = false) {
   if (!items.length) return;
   const target =
     items.length === 1
@@ -290,7 +303,9 @@ function changeDrafts(items, operation) {
   if (
     operation === "purge" &&
     !confirm(
-      "Удалить навсегда " + target + "? Восстановление будет невозможно.",
+      all
+        ? `Очистить корзину? Все черновики этого профиля в корзине (${items.length}), включая скрытые фильтрами, будут удалены навсегда. Восстановление невозможно.`
+        : "Удалить навсегда " + target + "? Восстановление будет невозможно.",
     )
   )
     return;

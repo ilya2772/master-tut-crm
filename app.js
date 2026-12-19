@@ -1,10 +1,10 @@
-import { installDraftMenu } from "./draft-list.js?v=expiry1";
+import { installDraftMenu } from "./draft-list.js?v=clear1";
 import {
   installDrafts,
   clearDrafts,
   completed,
   startTrashClock,
-} from "./drafts.js?v=expiry1";
+} from "./drafts.js?v=clear1";
 import {
   installReturn,
   clearPositions,
