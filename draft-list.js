@@ -1,4 +1,4 @@
-import { draftBase } from "./drafts.js?v=list1";
+import { draftBase } from "./drafts.js?v=count1";
 
 const names = {
   goods: "Товар",
@@ -97,15 +97,13 @@ function describe(db, path, key, base, data) {
   return { title, detail, query, missing: Boolean(id && !item) };
 }
 
-export function draftList(user, db, routes, can) {
-  const main = document.querySelector("main");
+function readDrafts(user, db, routes, can) {
   const items = [];
   let keys;
   try {
     keys = Object.keys(localStorage);
   } catch {
-    main.append("Браузер заблокировал доступ к черновикам.");
-    return;
+    return null;
   }
   for (const [path, section] of Object.entries(routes)) {
     if (!can(user.role, path)) continue;
@@ -125,6 +123,29 @@ export function draftList(user, db, routes, can) {
         });
       } catch {}
     }
+  }
+  return items;
+}
+
+export function installDraftMenu(user, db, routes, can, showList) {
+  const badge = document.getElementById("draft-count");
+  function refresh() {
+    const items = readDrafts(user, db, routes, can);
+    const count = items ? String(items.length) : "—";
+    if (badge.textContent !== count) badge.textContent = count;
+    badge.classList.toggle("has-drafts", Boolean(items?.length));
+    return items;
+  }
+  window.addEventListener("draft-count-change", refresh);
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || event.key.startsWith("mt.drafts.")) refresh();
+  });
+  const items = refresh();
+  if (!showList) return;
+  const main = document.querySelector("main");
+  if (!items) {
+    main.append("Браузер заблокировал доступ к черновикам.");
+    return;
   }
   items.sort((a, b) => b.time - a.time);
   if (!items.length) {

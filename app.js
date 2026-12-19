@@ -1,5 +1,5 @@
-import { draftList } from "./draft-list.js?v=list1";
-import { installDrafts, clearDrafts, completed } from "./drafts.js?v=list1";
+import { installDraftMenu } from "./draft-list.js?v=count1";
+import { installDrafts, clearDrafts, completed } from "./drafts.js?v=count1";
 import {
   installReturn,
   clearPositions,
@@ -183,14 +183,14 @@ async function show() {
       .querySelector("nav")
       .insertAdjacentHTML(
         "afterbegin",
-        '<a href="/drafts"><svg viewBox="0 0 24 24"><path d="M12 4H4v16h16v-8M9 15l1-4L19 2l3 3-9 9z"/></svg>Черновики</a>',
+        '<a href="/drafts" aria-label="Черновики" aria-describedby="draft-count"><svg viewBox="0 0 24 24"><path d="M12 4H4v16h16v-8M9 15l1-4L19 2l3 3-9 9z"/></svg>Черновики<span id="draft-count" aria-live="polite" title="Незавершённых форм">0</span></a>',
       );
     if (path === "/drafts") {
       document
         .querySelector('nav a[href="/drafts"]')
         .setAttribute("aria-current", "page");
-      draftList(user, db, routes, can);
     }
+    installDraftMenu(user, db, routes, can, path === "/drafts");
     if (user.role !== "master")
       document
         .querySelector("nav")

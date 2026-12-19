@@ -100,6 +100,7 @@ export function installDrafts(user, path) {
     function clear() {
       try {
         localStorage.removeItem(key);
+        window.dispatchEvent(new Event("draft-count-change"));
         note.remove();
       } catch {
         status("Не удалось удалить черновик");
@@ -125,7 +126,9 @@ export function installDrafts(user, path) {
         panel: main.dataset.panel,
       };
       try {
+        const created = localStorage.getItem(key) === null;
         localStorage.setItem(key, JSON.stringify(data));
+        if (created) window.dispatchEvent(new Event("draft-count-change"));
         status("Черновик сохранён");
       } catch {
         status("Черновик не сохранён. Проверьте место в браузере");
