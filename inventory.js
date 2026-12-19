@@ -968,7 +968,7 @@ function detail(db, p, ev, map) {
     '<p><a href="/goods">← Все товары</a></p>' +
     card(
       e(p.name) + " · " + e(p.sku),
-      marketInfo(p) + '<button type="button" data-label>Ценник</button><div class="price-paper" hidden><strong>'+e(p.name)+'</strong><p>'+e(p.sku)+' · '+e(p.barcode)+'</p><b>'+money(p.price)+'</b></div>'+goodsForm(db, p) +
+      marketInfo(p) + '<button type="button" data-label>Ценник</button><div class="price-paper" data-code="'+e(p.barcode)+'" data-sku="'+e(p.sku)+'" hidden><strong>'+e(p.name)+'</strong><p>'+e(p.sku)+' · '+e(p.barcode)+'</p><b>'+money(p.price)+'</b></div>'+goodsForm(db, p) +
         form("archive", hidden("id", p.id), "В архив / восстановить"),
     ) +
     '<div id="plan">' +
@@ -1094,7 +1094,7 @@ export function render({ db, path, q = {} }) {
           "stock",
           select("operation", "Операция", [
             ["in", "Приход"],
-            ["write", "Списание"],["defect","Списать брак"],["vendor","Вернуть поставщику без расчёта"],
+            ["write", "Списание"],["defect","Списать брак"],["vendor","Вернуть поставщику · расчёт в финансах"],
             ["count", "Инвентаризация · фактический остаток"],
             ["transfer", "Переместить в другую мастерскую"],
           ]) +

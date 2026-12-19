@@ -84,5 +84,51 @@ for (const form of document.querySelectorAll(
   };
 }
 document
-  .querySelector("[data-label]")
+  .querySelector("button[data-label]")
   ?.addEventListener("click", () => window.print());
+
+// Code 39, narrow and wide elements, quiet zones on both sides.
+{
+  const paper = document.querySelector(".price-paper");
+  if (paper) {
+    const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*";
+    const patterns = [
+      0x034, 0x121, 0x061, 0x160, 0x031, 0x130, 0x070, 0x025, 0x124, 0x064,
+      0x109, 0x049, 0x148, 0x019, 0x118, 0x058, 0x00d, 0x10c, 0x04c, 0x01c,
+      0x103, 0x043, 0x142, 0x013, 0x112, 0x052, 0x007, 0x106, 0x046, 0x016,
+      0x181, 0x0c1, 0x1c0, 0x091, 0x190, 0x0d0, 0x085, 0x184, 0x0c4, 0x0a8,
+      0x0a2, 0x08a, 0x02a, 0x094,
+    ];
+    const value = [paper.dataset.code, paper.dataset.sku].find(
+      (s) =>
+        s &&
+        s.length <= 18 &&
+        [...s].every((c) => c !== "*" && alphabet.includes(c)),
+    );
+    if (value) {
+      let x = 12,
+        d = "";
+      for (const c of "*" + value + "*") {
+        const bits = patterns[alphabet.indexOf(c)];
+        for (let i = 8; i >= 0; i--) {
+          const width = bits & (1 << i) ? 3 : 1;
+          if (i % 2 === 0) d += "M" + x + " 0h" + width + "v45h-" + width + "z";
+          x += width;
+        }
+        x++;
+      }
+      paper.insertAdjacentHTML(
+        "beforeend",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 ' +
+          (x + 11) +
+          ' 45" aria-label="Code 39"><path d="' +
+          d +
+          '"/></svg>',
+      );
+      paper.append(document.createTextNode(value));
+    } else
+      paper.append(
+        " · Для штрихкода укажите короткий артикул латиницей или цифрами",
+      );
+  }
+}

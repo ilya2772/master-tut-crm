@@ -168,6 +168,61 @@ export function act({ db, user, path, f }) {
   }
   if (path === "/finance") {
     check(owner);
+    if (a === "verifyLot") {
+      const p = get(db.products, f.product),
+        b = number(f.branch, 1);
+      const qty = number(f.units, 1000000000, 1);
+      const opening = p.lots?.[b]?.find(
+        (l) => l.lot === "opening" && !l.verified,
+      );
+      const cost = money(f.cost),
+        document = text(f.document);
+      check(
+        opening ? opening.qty === qty : !p.lots?.[b] && p.stock[b] === qty,
+        "Обновите данные партии",
+      );
+      const lot = {
+        lot: "opening",
+        qty,
+        cost,
+        verified: document,
+        checkedBy: user.name,
+      };
+      if (opening) Object.assign(opening, lot);
+      else (p.lots ??= [null, null])[b] = [lot];
+      return path;
+    }
+    if (a === "assignMethod") {
+      const t = get(db.cash, f.transaction);
+      check(
+        !t.method && ["cash", "card"].includes(f.method),
+        "Способ уже указан",
+      );
+      t.method = f.method;
+      t.checkedBy = user.name;
+      return path;
+    }
+    if (a === "vendorCredit") {
+      const m = get(db.movements, f.id);
+      check(
+        m.type === "vendor" &&
+          m.qty < 0 &&
+          !db.obligations?.some((x) => x.movement === m.id),
+        "Возврат уже учтён",
+      );
+      const value = money(f.amount);
+      check(value > 0);
+      (db.obligations ??= []).push({
+        id: uid(),
+        branch: m.branch,
+        due: date(f.due),
+        category: "Возврат поставщика",
+        note: text(f.note),
+        amount: value,
+        movement: m.id,
+      });
+      return path;
+    }
     if (a === "planPayment" || a === "settle") {
       schedulePayment(db, f);
       return path;
@@ -191,6 +246,7 @@ export function act({ db, user, path, f }) {
         check(active && active.id === f.id, "Обновите данные смены");
         const totals = shiftTotals(db, active);
         Object.assign(active, totals, {
+          end: db.cash.length,
           closed: minskNow(),
           actual: value,
           difference: value - totals.expected,
@@ -688,19 +744,45 @@ export function render({ db, path, q = {}, user }) {
       ) +
       card(
         "Движение денег",
-        grid(
-          ["Дата", "Основание", "Категория", "Точка", "Способ", "Сумма"],
-          transactions
-            .reverse()
-            .map((t) => [
-              e(t.date),
-              e(t.ref),
-              e(t.category),
-              branches[t.branch],
-              e(methods[t.method] || "Не указан"),
-              byn(t.amount),
-            ]),
-        ),
+        (transactions.some((t) => !t.method)
+          ? "<details><summary>Сверить способы оплаты за период</summary><p>Показаны первые 100 операций без способа. Сузьте период для поиска. Исходные итоги закрытых смен сохраняются.</p>" +
+            form(
+              "assignMethod",
+              "",
+              select(
+                "Документ",
+                "transaction",
+                transactions
+                  .filter((t) => !t.method)
+                  .slice(0, 100)
+                  .map((t) => [
+                    t.id,
+                    [
+                      t.date,
+                      branches[t.branch],
+                      t.category,
+                      t.ref,
+                      byn(t.amount),
+                    ].join(" · "),
+                  ]),
+              ) + methodField(),
+              "Подтвердить способ",
+            ) +
+            "</details>"
+          : "") +
+          grid(
+            ["Дата", "Основание", "Категория", "Точка", "Способ", "Сумма"],
+            transactions
+              .reverse()
+              .map((t) => [
+                e(t.date),
+                e(t.ref),
+                e(t.category),
+                branches[t.branch],
+                e(methods[t.method] || "Не указан"),
+                byn(t.amount),
+              ]),
+          ),
       )
     );
   }
@@ -1189,7 +1271,7 @@ const partsCost = (db, r) =>
   );
 function shiftTotals(db, x) {
   const result = { expected: x.opening, card: 0, unknown: 0 };
-  for (const t of db.cash.slice(x.start)) {
+  for (const t of db.cash.slice(x.start, x.end)) {
     if (t.branch !== x.branch) continue;
     result[
       t.method === "cash"
@@ -1297,7 +1379,13 @@ function management(db, transactions, q) {
               "Открыть смену",
             )) +
         grid(
-          ["Закрытие", "Факт", "Расхождение", "Без способа"],
+          [
+            "Закрытие",
+            "Факт",
+            "Расхождение",
+            "Без способа",
+            "Расхождение после сверки",
+          ],
           shifts
             .filter((x) => x.branch === b && x.closed)
             .reverse()
@@ -1306,6 +1394,7 @@ function management(db, transactions, q) {
               byn(x.actual),
               byn(x.difference),
               byn(x.unknown),
+              x.end == null ? "—" : byn(x.actual - shiftTotals(db, x).expected),
             ]),
         ) +
         ledger(db, b, within, margin, issued) +
@@ -1328,9 +1417,15 @@ function schedulePayment(db, f) {
   if (f.action === "settle") {
     const x = get(list, f.id);
     check(!x.paid, "Платёж уже проведён");
-    const t = entry(x.amount, x.category, x.note, x.branch);
+    const left = outstanding(x);
+    const value = f.partial ? money(f.partial) : left;
+    check(value > 0 && value <= left, "Проверьте остаток по документу");
+    const t = entry(Math.sign(x.amount) * value, x.category, x.note, x.branch);
+    t.obligation = x.id;
+    (x.payments ??= []).push(t.id);
+    x.settled = (x.settled || 0) + value;
     t.method = paymentMethod(f);
-    x.paid = t.id;
+    if (value === left) x.paid = t.id;
     db.cash.push(t);
     return;
   }
@@ -1383,8 +1478,29 @@ function schedulePayment(db, f) {
   }
   check(value > 0, "Нужна положительная сумма");
   item.amount = type === 5 ? value : -value;
-  list.push(item);
+  const months = number(f.months || "1", 60, 1);
+  check(
+    type !== 3 || months === 1,
+    "Процент зарплаты рассчитывается отдельно за каждый месяц",
+  );
+  const dates = Array.from({ length: months }, (_, i) => {
+    const d = new Date(due);
+    const target = d.getUTCMonth() + i;
+    const last = new Date(
+      Date.UTC(d.getUTCFullYear(), target + 1, 0),
+    ).getUTCDate();
+    d.setUTCMonth(target, Math.min(last, d.getUTCDate()));
+    return date(d.toISOString().slice(0, 10));
+  });
+  for (const d of dates)
+    list.push({
+      ...item,
+      id: uid(),
+      due: d,
+      series: months > 1 ? item.id : undefined,
+    });
 }
+const outstanding = (x) => (x.paid ? 0 : Math.abs(x.amount) - (x.settled || 0));
 function ledger(db, b, within, margin, issued) {
   const list = (db.obligations || [])
     .filter((x) => x.branch === b)
@@ -1402,10 +1518,7 @@ function ledger(db, b, within, margin, issued) {
   );
   const pending = list.filter((x) => !x.paid);
   const open = (sign) =>
-    pending.reduce(
-      (n, x) => (x.amount * sign > 0 ? n + x.amount * sign : n),
-      0,
-    );
+    pending.reduce((n, x) => (x.amount * sign > 0 ? n + outstanding(x) : n), 0);
   const repairDebt = db.repairs.reduce(
     (n, r) =>
       r.branch === b && r.stage >= 3 && r.stage <= 5
@@ -1414,6 +1527,36 @@ function ledger(db, b, within, margin, issued) {
     0,
   );
   return (
+    openingReview(db, b) +
+    db.movements
+      .filter(
+        (m) =>
+          m.type === "vendor" &&
+          m.branch === b &&
+          m.qty < 0 &&
+          !list.some((x) => x.movement === m.id),
+      )
+      .map(
+        (m) =>
+          "<h3>Возврат поставщику · " +
+          e(m.ref) +
+          "</h3><p>" +
+          e(db.products.find((p) => p.id === m.productId)?.name) +
+          " × " +
+          -m.qty +
+          " · себестоимость " +
+          byn(-signedCost(m)) +
+          "</p>" +
+          form(
+            "vendorCredit",
+            m.id,
+            field("Поставщик и документ", "note") +
+              field("Срок возврата денег", "due", day(), "date") +
+              amount("К возмещению", "amount", -signedCost(m)),
+            "Учесть долг поставщика",
+          ),
+      )
+      .join("") +
     "<h3>Начисления за период</h3>" +
     grid(
       ["Статья", "Сумма"],
@@ -1453,6 +1596,13 @@ function ledger(db, b, within, margin, issued) {
       hidden("branch", b) +
         select("Статья", "type", expenseTypes) +
         field("Срок", "due", day(), "date") +
+        field(
+          "Ежемесячно, всего месяцев",
+          "months",
+          1,
+          "number",
+          'min="1" max="60" required',
+        ) +
         field("Основание", "note") +
         amount("Сумма или оклад", "amount") +
         select("Для зарплаты", "employee", [
@@ -1467,16 +1617,54 @@ function ledger(db, b, within, margin, issued) {
       list.map((x) => [
         e(x.due) + (x.due < day() && !x.paid ? " · просрочено" : ""),
         e(x.category + " · " + x.note),
-        byn(x.amount),
+        byn(x.amount) +
+          (x.settled && !x.paid ? " · остаток " + byn(outstanding(x)) : ""),
         x.paid
           ? "Проведено"
           : form(
               "settle",
               x.id,
-              methodField(),
+              methodField() +
+                field(
+                  "Часть, BYN (пусто — весь остаток)",
+                  "partial",
+                  "",
+                  "number",
+                  'min="0.01" step="0.01"',
+                ),
               x.amount > 0 ? "Получить" : "Оплатить",
             ),
       ]),
     )
   );
+}
+
+function openingReview(db, b) {
+  const rows = [];
+  for (const p of db.products || []) {
+    const lot = p.lots?.[b]?.find((l) => l.lot === "opening" && !l.verified);
+    if (!lot && (p.lots?.[b] || !p.stock[b])) continue;
+    const n = lot?.qty || p.stock[b];
+    rows.push([
+      e(p.sku) + " · " + e(p.name),
+      n,
+      form(
+        "verifyLot",
+        "",
+        hidden("product", p.id) +
+          hidden("branch", b) +
+          hidden("units", n) +
+          amount("Цена единицы", "cost", lot?.cost ?? p.cost) +
+          field("Документ", "document"),
+        "Сверить",
+      ),
+    ]);
+  }
+  return rows.length
+    ? "<details><summary>Начальные остатки без подтверждения · " +
+        rows.length +
+        "</summary><p>Меняется только цена оставшихся единиц. Прошлые списания сохраняются.</p>" +
+        grid(["Товар", "Шт.", "Сверка"], rows) +
+        "</details>"
+    : "";
 }

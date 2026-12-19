@@ -17,8 +17,8 @@ import {
 } from "./return.js?v=review1";
 import { phoneLayout } from "./phone.js?v=phone1";
 import { initPanels } from "./panels.js?v=review1";
-import * as inv from "./inventory.js?v=ops19";
-import * as service from "./service.js?v=ops19";
+import * as inv from "./inventory.js?v=ops20";
+import * as service from "./service.js?v=ops20";
 import {
   layout,
   check,
@@ -286,7 +286,7 @@ async function show() {
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=ops19"),
+      (x) => import("./" + x + ".js?v=ops20"),
     ),
   );
   if (path === "/sales") ticket(db);
