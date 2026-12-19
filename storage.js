@@ -2,6 +2,7 @@
 const sessionKey = "master-tut-active";
 const legacyKey = "master-tut-pages-20270318-v22";
 let revision = null;
+let initialized = false;
 const database = new Promise((resolve, reject) => {
   const request = indexedDB.open("master-tut-pages", 1);
   request.onupgradeneeded = () => request.result.createObjectStore("demo");
@@ -27,6 +28,7 @@ async function commit(data) {
     const next = crypto.randomUUID();
     tx.oncomplete = () => {
       revision = next;
+      initialized = !!data;
       resolve();
     };
     tx.onabort = () =>
@@ -54,6 +56,7 @@ export async function reset() {
 export async function load() {
   const stored = await snapshot();
   revision = stored?.revision ?? null;
+  initialized = !!stored?.data;
   const legacy = sessionStorage.getItem(legacyKey);
   if (!stored && legacy) {
     const bytes = Uint8Array.from(atob(legacy), (c) => c.charCodeAt(0));
@@ -81,4 +84,10 @@ export async function load() {
 }
 export function logout() {
   sessionStorage.removeItem(sessionKey);
+}
+
+// Signing into an existing profile changes only this tab, not the shared revision.
+export async function loginSession(data) {
+  if (!initialized) return save(data);
+  sessionStorage.setItem(sessionKey, data.active);
 }

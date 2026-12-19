@@ -205,14 +205,39 @@ export function installDrafts(user, path) {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "Удалить черновик";
-    note.append(text, remove);
+    const keep = document.createElement("button");
+    keep.type = "button";
+    keep.textContent = "Сохранить мою версию";
+    keep.hidden = true;
+    note.append(text, remove, keep);
+    function conflict() {
+      keep.hidden = false;
+      remove.hidden = true;
+      note.classList.add("version-warning");
+      status(
+        "Черновик изменён в другой вкладке. Ваши правки пока не сохранены.",
+      );
+    }
+    function resolved() {
+      keep.hidden = true;
+      remove.hidden = false;
+      note.classList.remove("version-warning");
+    }
+    keep.onclick = () => write(true);
     function status(message) {
       text.textContent = message;
       if (!note.isConnected) form.after(note);
     }
     function clear() {
       try {
+        // A submit or a reset must never clear a newer draft in another tab.
+        if (localStorage.getItem(key) !== raw) {
+          note.remove();
+          return;
+        }
         localStorage.removeItem(key);
+        raw = null;
+        resolved();
         window.dispatchEvent(new Event("draft-count-change"));
         note.remove();
       } catch {
@@ -220,7 +245,7 @@ export function installDrafts(user, path) {
       }
     }
     discard.set(form, clear);
-    function write() {
+    function write(explicit = false) {
       if (stopped) return;
       const changes = fields(form).filter(
         (el) => value(el) !== initial.get(el),
@@ -239,11 +264,37 @@ export function installDrafts(user, path) {
         panel: main.dataset.panel,
       };
       try {
-        const created = localStorage.getItem(key) === null;
+        const current = localStorage.getItem(key);
+        let backup;
+        if (current !== raw) {
+          if (!explicit) return conflict();
+          if (
+            !confirm(
+              current === null
+                ? "Предыдущую версию удалили. Сохранить эту форму как активный черновик?"
+                : "Сохранить эту версию? Черновик из другой вкладки переместится в корзину на 30 дней.",
+            )
+          )
+            return;
+          if (localStorage.getItem(key) !== current) return conflict();
+          if (current !== null) {
+            backup =
+              trashPrefix + Date.now() + "." + crypto.randomUUID() + "." + key;
+            localStorage.setItem(backup, current);
+          }
+        }
         const next = JSON.stringify(data);
-        localStorage.setItem(key, next);
+        try {
+          localStorage.setItem(key, next);
+        } catch (error) {
+          if (backup && localStorage.getItem(key) === current)
+            localStorage.removeItem(backup);
+          throw error;
+        }
         raw = next;
-        if (created) window.dispatchEvent(new Event("draft-count-change"));
+        resolved();
+        if (current === null || backup)
+          window.dispatchEvent(new Event("draft-count-change"));
         status("Черновик сохранён");
       } catch {
         status("Черновик не сохранён. Проверьте место в браузере");
@@ -278,6 +329,7 @@ export function installDrafts(user, path) {
       )
         return;
       if (!moveDrafts([{ key, raw }], "trash")) return;
+      raw = null;
       apply(null);
       note.remove();
     };

@@ -1,5 +1,6 @@
+import { journalSearch } from "./journal.js?v=review1";
 let main, path;
-const params = new URLSearchParams(location.search);
+let params;
 
 const tab = (id, title, ...nodes) => ({
   id,
@@ -113,13 +114,27 @@ function prepare() {
     a.after(edit);
     edit.append(...a.querySelectorAll("form"));
     const [left, right] = plan.children;
-    plan.replaceWith(left, right);
+    const archive = edit.querySelector("form:has(input[value=archive]) button");
+    if (archive)
+      archive.textContent = left ? "В архив" : "Восстановить из архива";
+    if (left && right) plan.replaceWith(left, right);
+    else {
+      const badge = document.createElement("p");
+      badge.textContent =
+        "В архиве. Восстановить товар можно на вкладке «Изменить».";
+      a.append(badge);
+      plan.remove();
+    }
     switcher(
       [
         tab("item", "Карточка", a),
         tab("edit", "Изменить", edit),
-        tab("point0", "Гончарная", left),
-        tab("point1", "Якубовского", right),
+        ...(left && right
+          ? [
+              tab("point0", "Гончарная", left),
+              tab("point1", "Якубовского", right),
+            ]
+          : []),
         tab("history", "Движения", b),
       ],
       location.hash === "#plan" ? "point0" : "item",
@@ -194,7 +209,8 @@ function prepare() {
       "items",
     );
   }
-  if (path === "/audit") asTable([...a.querySelectorAll("p")], "События");
+  if (path === "/audit" && a.dataset.events === "true")
+    asTable([...a.querySelectorAll("p")], "События");
   if (path === "/weekly")
     switcher(
       [tab("first", "Первый месяц", a), tab("second", "Контрольный месяц", b)],
@@ -202,6 +218,7 @@ function prepare() {
     );
 }
 export function initPanels() {
+  params = new URLSearchParams(location.search);
   main = document.querySelector("main");
   path = document.body.dataset.path;
   if (!main || !path || ["/login", "/", "/analytics"].includes(path)) return;
@@ -221,7 +238,8 @@ export function initPanels() {
           panel.id +
           "." +
           [...panel.querySelectorAll("table")].indexOf(t);
-    paginate(t, key);
+    const repaint = paginate(t, key);
+    if (path === "/audit" && repaint) journalSearch(t, repaint);
   }
 }
 
@@ -262,9 +280,11 @@ export function paginate(list, key) {
   if (!picker.value) picker.value = "10";
   const listId = key + "." + (preferences.get(key)?.length || 0);
   top.dataset.listId = listId;
-  const saved = history.state?.position?.pages[listId];
-  if (saved) picker.value = saved.size;
-  let page = saved && !sale ? saved.number - 1 : 0;
+  const saved = history.state?.position?.pages?.[listId];
+  if (saved && ["10", "25", "50"].includes(saved.size))
+    picker.value = saved.size;
+  let page =
+    Number.isSafeInteger(saved?.number) && !sale ? saved.number - 1 : 0;
   const narrow = matchMedia("(max-width: 600px)");
   const bars = [top, bottom].map((bar) => {
     const [first, back, next, last] = bar.querySelectorAll("button");
@@ -346,7 +366,9 @@ export function paginate(list, key) {
       updateNumbers(Math.ceil(n / size));
       first.disabled = back.disabled = start === 0;
       next.disabled = last.disabled = end === n;
-      range.textContent = start + 1 + "–" + end + " из " + n;
+      range.textContent = n
+        ? start + 1 + "–" + end + " из " + n
+        : "Нет записей";
     }
   }
   list.addEventListener("reveal-draft", (event) => {

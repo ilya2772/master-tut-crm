@@ -186,7 +186,13 @@ export function installReturn(user, path) {
           path: main.querySelector("#draft-section").value,
         }
       : undefined;
-    return { pages, open, y: scrollY, draftFilters };
+    return {
+      pages,
+      open,
+      y: scrollY,
+      draftFilters,
+      journal: main.querySelector("#journal-filter")?.value,
+    };
   }
   // A background tab closing later must not replace the last active view.
   let hiddenSaved = false;
@@ -229,7 +235,7 @@ export function installReturn(user, path) {
     )
       return;
     remember();
-    if (a.closest("main") && new URL(a.href).searchParams.has("id"))
+    if (a.closest("main, #finder") && new URL(a.href).searchParams.has("id"))
       transfer(a.href, { href: location.href, owner: user.id });
   });
   window.addEventListener("remember-view", remember);

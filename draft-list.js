@@ -1,4 +1,4 @@
-import { paginate } from "./panels.js?v=filter1";
+import { paginate } from "./panels.js?v=review1";
 import {
   draftBase,
   trashPrefix,
@@ -6,7 +6,7 @@ import {
   trashEntry,
   dayMs,
   retentionMs,
-} from "./drafts.js?v=conflicts1";
+} from "./drafts.js?v=review1";
 
 const names = {
   goods: "Товар",

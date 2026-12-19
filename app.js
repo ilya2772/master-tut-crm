@@ -1,20 +1,23 @@
-import { installDraftMenu } from "./draft-list.js?v=conflicts1";
+import { serviceTools } from "./service-tools.js?v=review1";
+import { actionName, describeEvent } from "./journal.js?v=review1";
+import { ticket, purchaseHint, recommendations } from "./ticket.js?v=review1";
+import { installDraftMenu } from "./draft-list.js?v=review1";
 import {
   installDrafts,
   clearDrafts,
   completed,
   startTrashClock,
-} from "./drafts.js?v=conflicts1";
+} from "./drafts.js?v=review1";
 import {
   installReturn,
   clearPositions,
   resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=conflicts1";
+} from "./return.js?v=review1";
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=filter1";
-import * as inv from "./inventory.js";
+import { initPanels } from "./panels.js?v=review1";
+import * as inv from "./inventory.js?v=review1";
 import * as service from "./service.js";
 import {
   layout,
@@ -30,7 +33,14 @@ import {
   readRows,
   loginFields,
 } from "./ui.js";
-import { load, save, reset, logout } from "./storage.js";
+import {
+  load,
+  save,
+  reset,
+  logout,
+  loginSession,
+} from "./storage.js?v=review1";
+import { installFinder } from "./finder.js?v=review1";
 const guest = { id: "guest", name: "Гость демо", role: "manager" };
 const params = new URLSearchParams(location.search);
 let path = params.get("page") || "/",
@@ -154,6 +164,21 @@ async function show() {
   if (!user) path = "/login";
   else if (!allowed(user.role, path))
     path = user.role === "master" ? "/repairs" : "/";
+  // A bookmark may outlive a record after resetting the demo.
+  const cards = {
+    "/goods": db.products,
+    "/clients": db.clients,
+    "/repairs": db.repairs,
+    "/delivery": db.trips,
+  };
+  const missing =
+    Object.hasOwn(q, "id") &&
+    cards[path] &&
+    !cards[path].some((item) => String(item.id) === q.id);
+  if (missing) {
+    for (const key of Object.keys(q)) delete q[key];
+    history.replaceState(null, "", route(path));
+  }
   let body, setupFilters;
   if (!user) body = login();
   else if (path === "/drafts") body = "<h1>Черновики</h1>";
@@ -164,8 +189,8 @@ async function show() {
       (q.done ? "<p>Загружено строк · " + h(q.done) + "</p>" : "") + exchange();
   else if (path === "/audit")
     body =
-      "<h1>Журнал демо</h1><section>" +
-      (db.audit.map((a) => "<p>" + h(a) + "</p>").join("") ||
+      `<h1>Журнал демо</h1><section data-events="${db.audit.length > 0}">` +
+      (db.audit.map((a) => "<p>" + h(describeEvent(a)) + "</p>").join("") ||
         "Изменений пока нет.") +
       "</section>";
   else body = section(path).render({ db, path, q, user });
@@ -250,18 +275,34 @@ async function show() {
       qty.step = qty.min = String(item?.pack || 1);
       if (+qty.value < +qty.min) qty.value = qty.min;
     });
+    purchaseHint(order, db);
   }
-  if (user) installReturn(user, path);
+  if (user) {
+    installFinder(db, (p) => allowed(user.role, p), route);
+    installReturn(user, path);
+  }
   initPanels();
   setupFilters?.();
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=filter1"),
+      (x) => import("./" + x + ".js?v=review1"),
     ),
   );
+  if (path === "/sales") ticket(db);
+  if (path === "/") recommendations(db, inv.forecast);
+  if (path === "/exchange") installPreview();
   phoneLayout(path);
-  if (user) installDrafts(user, path);
+  if (missing) {
+    const notice = document.createElement("p");
+    notice.setAttribute("role", "status");
+    notice.textContent = "Карточка недоступна. Открыт общий список.";
+    document.querySelector("main h1")?.after(notice);
+  }
+  if (user) {
+    serviceTools(path, db, route);
+    installDrafts(user, path);
+  }
   if (user && (await restoreScroll())) return;
   if (location.hash)
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -281,6 +322,75 @@ async function excel() {
       document.head.append(s);
     });
 }
+async function importFile(target, kind, file) {
+  check(Object.hasOwn(columns, kind), "Проверьте раздел");
+  check(file?.size > 0 && file.size <= 4194304, "Выберите файл до 4 МБ.");
+  const name = file.name.toLowerCase();
+  check(/\.(xlsx|json)$/.test(name), "Выберите файл XLSX или JSON.");
+  if (name.endsWith(".xlsx")) await excel();
+  const data = await readRows(
+    kind,
+    name === file.name ? file : new File([file], name, { type: file.type }),
+  );
+  inv.importRows(target, kind, data);
+  return data;
+}
+
+function installPreview() {
+  for (const picker of document.querySelectorAll('main input[type="file"]')) {
+    const form = picker.form;
+    const run = document.createElement("button");
+    run.type = "button";
+    run.textContent = "Проверить файл";
+    run.className = "validate-import";
+    const submit = form.querySelector("button[value=import]");
+    submit.before(run);
+    const result = document.createElement("p");
+    result.setAttribute("role", "status");
+    result.className = "import-result";
+    result.hidden = true;
+    form.after(result);
+    picker.onchange = () => {
+      result.hidden = true;
+      result.textContent = "";
+    };
+    run.onclick = async () => {
+      if (!picker.reportValidity() || busy) return;
+      const file = picker.files[0],
+        kind = form.elements.kind.value;
+      run.disabled = submit.disabled = picker.disabled = true;
+      result.hidden = false;
+      result.textContent = "Проверяем файл…";
+      result.classList.remove("import-error");
+      try {
+        const data = await importFile(structuredClone(db), kind, file);
+        const total = data.reduce(
+          (sum, row) =>
+            sum +
+            (kind === "products"
+              ? Number(row.stock0) + Number(row.stock1)
+              : Number(row.qty)),
+          0,
+        );
+        result.textContent =
+          "Проверено строк: " +
+          data.length +
+          ". " +
+          (kind === "products" ? "Остаток по двум точкам" : "Продано") +
+          " — " +
+          total +
+          " шт. Данные не изменены.";
+      } catch (error) {
+        result.classList.add("import-error");
+        result.textContent =
+          "Файл не прошёл проверку. " + error.message + " Данные не изменены.";
+      } finally {
+        run.disabled = submit.disabled = picker.disabled = false;
+      }
+    };
+  }
+}
+
 async function download(p) {
   const k = p.get("download"),
     json = p.has("json") || k === "backup";
@@ -318,6 +428,18 @@ async function submit(e) {
     )
   )
     return;
+  if (
+    path === "/repairs" &&
+    f.action === "cancel" &&
+    !confirm(
+      "Отменить ремонт №" +
+        f.id +
+        "? Вернуть его в работу после отмены нельзя.",
+    )
+  )
+    return;
+  if (f.action === "cancelTrip" && !confirm("Отменить рейс " + f.trip + "?"))
+    return;
   busy = true;
   try {
     const d = structuredClone(db);
@@ -354,10 +476,7 @@ async function submit(e) {
           else u.role = f.role;
         }
       } else if (path === "/exchange") {
-        check(Object.hasOwn(columns, f.kind), "Проверьте раздел");
-        if (!f.file.name.endsWith(".json")) await excel();
-        const data = await readRows(f.kind, f.file);
-        inv.importRows(d, f.kind, data);
+        const data = await importFile(d, f.kind, f.file);
         to = "/exchange?done=" + data.length;
       } else to = section(path).act({ db: d, path, user, f }) || path;
       d.audit.unshift(
@@ -365,14 +484,16 @@ async function submit(e) {
           new Date().toLocaleString("ru-RU"),
           user.name,
           routes[path],
-          f.action,
-          f.id,
+          actionName(f),
+          f.id || f.productId,
         ]
           .filter(Boolean)
           .join(" · "),
       );
     }
     if (user && !d.active) logout();
+    else if (!user && (f.action === "guest" || db.users.length))
+      await loginSession(d);
     else await save(d);
     completed(form);
     if (!user) {
@@ -406,4 +527,8 @@ window.addEventListener("pageshow", (e) => {
 startTrashClock();
 show().catch((e) => {
   document.body.textContent = "Не удалось открыть демо. " + e.message;
+  const back = document.createElement("a");
+  back.href = location.pathname;
+  back.textContent = "Вернуться на главную";
+  document.body.append(" ", back);
 });

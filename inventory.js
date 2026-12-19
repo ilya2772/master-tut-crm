@@ -550,7 +550,7 @@ function orderForm(db, p, b, n) {
     "В закупки",
   );
 }
-function forecast(db, p, b, events) {
+export function forecast(db, p, b, events) {
   let lead = db.suppliers.find((s) => s.id === p.supplier)?.lead ?? 7,
     days = lead + 17,
     free = p.stock[b] - p.reserved[b],
