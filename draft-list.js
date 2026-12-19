@@ -1,5 +1,5 @@
 import { paginate } from "./panels.js?v=filter1";
-import { draftBase } from "./drafts.js?v=count1";
+import { draftBase, trashPrefix, moveDrafts } from "./drafts.js?v=trash1";
 
 const names = {
   goods: "Товар",
@@ -98,29 +98,38 @@ function describe(db, path, key, base, data) {
   return { title, detail, query, missing: Boolean(id && !item) };
 }
 
-function readDrafts(user, db, routes, can) {
+function readDrafts(user, db, routes, can, trash = false) {
   const items = [];
   let keys;
   try {
-    keys = Object.keys(localStorage);
+    keys = Object.keys(localStorage)
+      .filter((k) => k.startsWith(trashPrefix) === trash)
+      .map((storageKey) => {
+        if (!trash) return { storageKey, key: storageKey };
+        const [time, , ...key] = storageKey
+          .slice(trashPrefix.length)
+          .split(".");
+        return { storageKey, key: key.join("."), deleted: Number(time) };
+      });
   } catch {
     return null;
   }
   for (const [path, section] of Object.entries(routes)) {
     if (!can(user.role, path)) continue;
     const base = draftBase(user, path);
-    for (const key of keys) {
+    for (const { key, storageKey, deleted } of keys) {
       if (!key.startsWith(base)) continue;
       try {
-        const raw = localStorage.getItem(key);
+        const raw = localStorage.getItem(storageKey);
         const data = JSON.parse(raw);
         if (!data?.values) continue;
         items.push({
           key,
+          storageKey,
           raw,
           section,
           path,
-          time: data.updated || 0,
+          time: deleted || data.updated || 0,
           ...describe(db, path, key, base, data),
         });
       } catch {}
@@ -142,18 +151,33 @@ export function installDraftMenu(user, db, routes, can, showList) {
   window.addEventListener("storage", (event) => {
     if (event.key === null || event.key.startsWith("mt.drafts.")) refresh();
   });
-  const items = refresh();
+  const active = refresh();
   if (!showList) return;
   const main = document.querySelector("main");
-  if (!items) {
+  const removed = readDrafts(user, db, routes, can, true);
+  if (!active || !removed) {
     main.append("Браузер заблокировал доступ к черновикам.");
     return;
   }
+  const trash = new URLSearchParams(location.search).get("panel") === "trash";
+  const items = trash ? removed : active;
+  const tabs = document.createElement("div");
+  tabs.className = "draft-tabs";
+  tabs.innerHTML =
+    '<a href="/drafts">Активные (' +
+    active.length +
+    ')</a><a href="/drafts?panel=trash">Корзина (' +
+    removed.length +
+    ")</a>";
+  tabs.children[trash ? 1 : 0].setAttribute("aria-current", "page");
+  main.append(tabs);
   items.sort((a, b) => b.time - a.time);
   if (!items.length) {
     main.insertAdjacentHTML(
       "beforeend",
-      '<section class="card"><h2>Пока нет черновиков</h2><p>Начните заполнять форму. CRM сохранит её в этом браузере, и вы сможете продолжить здесь.</p></section>',
+      trash
+        ? '<section class="card"><h2>Корзина пуста</h2><p>Здесь появятся удалённые черновики.</p></section>'
+        : '<section class="card"><h2>Пока нет черновиков</h2><p>Начните заполнять форму. CRM сохранит её в этом браузере, и вы сможете продолжить здесь.</p></section>',
     );
     return;
   }
@@ -161,6 +185,7 @@ export function installDraftMenu(user, db, routes, can, showList) {
   section.className = "card draft-list";
   section.innerHTML =
     "<table data-all><thead><tr><th>Форма</th><th>Раздел</th><th>Изменено</th><th>Действия</th></tr></thead><tbody></tbody></table>";
+  if (trash) section.querySelectorAll("th")[2].textContent = "Удалено";
   main.append(section);
   const body = section.querySelector("tbody");
   const date = new Intl.DateTimeFormat("ru-RU", {
@@ -195,33 +220,43 @@ export function installDraftMenu(user, db, routes, can, showList) {
     actions.innerHTML =
       '<button class="primary" type="button">Продолжить</button> <button type="button">Удалить</button>';
     const [resume, remove] = actions.children;
+    if (trash) {
+      resume.textContent = "Восстановить";
+      resume.onclick = () => changeDrafts([item], "restore");
+      remove.textContent = "Удалить навсегда";
+      remove.onclick = () => changeDrafts([item], "purge");
+      continue;
+    }
     resume.disabled = item.missing;
     resume.onclick = () => {
       if (!localStorage.getItem(item.key)) return location.reload();
       sessionStorage.setItem("mt.openDraft", item.key);
       location.assign("?" + item.query);
     };
-    remove.onclick = () => removeDrafts([item]);
+    remove.onclick = () => changeDrafts([item], "trash");
   }
-  return () => setupFilters(section, items);
+  return () => setupFilters(section, items, trash);
 }
 
-function removeDrafts(items) {
+function changeDrafts(items, operation) {
   if (!items.length) return;
-  const question =
+  const target =
     items.length === 1
-      ? "Удалить черновик «" + items[0].title + "»?"
-      : "Удалить выбранные черновики (" + items.length + ")?";
-  if (!confirm(question + " Восстановить удалённые данные не получится."))
+      ? "черновик «" + items[0].title + "»"
+      : "выбранные черновики (" + items.length + ")";
+  if (
+    operation === "trash" &&
+    !confirm("Переместить " + target + " в корзину?")
+  )
     return;
-  // Check the whole selection before removing anything.
-  if (items.some((item) => localStorage.getItem(item.key) !== item.raw)) {
-    alert(
-      "Список изменился в другой вкладке. Ничего не удалено. Проверьте обновлённый список.",
-    );
-  } else {
-    for (const item of items) localStorage.removeItem(item.key);
-  }
+  if (
+    operation === "purge" &&
+    !confirm(
+      "Удалить навсегда " + target + "? Восстановление будет невозможно.",
+    )
+  )
+    return;
+  if (!moveDrafts(items, operation)) return;
   window.dispatchEvent(new Event("remember-view"));
   location.reload();
 }
@@ -230,7 +265,7 @@ function normalize(text) {
   return text.toLowerCase().replaceAll("ё", "е").trim();
 }
 
-function setupFilters(section, items) {
+function setupFilters(section, items, trash) {
   const table = section.querySelector("table");
   const body = table.tBodies[0];
   const filters = document.createElement("div");
@@ -270,6 +305,14 @@ function setupFilters(section, items) {
   const all = toolbar.querySelector("input");
   const count = toolbar.querySelector("output");
   const remove = toolbar.querySelector("button");
+  const restore = document.createElement("button");
+  if (trash) {
+    restore.type = "button";
+    restore.className = "primary";
+    restore.textContent = "Восстановить выбранные";
+    remove.before(restore);
+    remove.textContent = "Удалить навсегда";
+  }
   let matches = [];
   const selected = () => matches.filter((entry) => entry.checkbox.checked);
   function updateSelection() {
@@ -277,14 +320,23 @@ function setupFilters(section, items) {
     all.checked = n > 0 && n === matches.length;
     all.indeterminate = n > 0 && n < matches.length;
     count.textContent = "Выбрано " + n;
-    remove.disabled = !n;
+    restore.disabled = remove.disabled = !n;
   }
   all.onchange = () => {
     for (const entry of matches) entry.checkbox.checked = all.checked;
     updateSelection();
   };
   body.addEventListener("change", updateSelection);
-  remove.onclick = () => removeDrafts(selected().map((entry) => entry.item));
+  restore.onclick = () =>
+    changeDrafts(
+      selected().map((entry) => entry.item),
+      "restore",
+    );
+  remove.onclick = () =>
+    changeDrafts(
+      selected().map((entry) => entry.item),
+      trash ? "purge" : "trash",
+    );
   const repaint = paginate(table, "mt.rows./drafts..0");
   function apply(firstPage = true) {
     const words = normalize(search.value).split(/\s+/);

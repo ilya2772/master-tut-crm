@@ -1,5 +1,5 @@
-import { installDraftMenu } from "./draft-list.js?v=bulk1";
-import { installDrafts, clearDrafts, completed } from "./drafts.js?v=count1";
+import { installDraftMenu } from "./draft-list.js?v=trash1";
+import { installDrafts, clearDrafts, completed } from "./drafts.js?v=trash1";
 import {
   installReturn,
   clearPositions,

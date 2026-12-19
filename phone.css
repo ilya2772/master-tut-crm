@@ -731,7 +731,7 @@
   margin-left: auto;
   font-size: 14px;
 }
-#workspace .draft-bulk button:not(:disabled) {
+#workspace .draft-bulk button:not(.primary):not(:disabled) {
   color: white;
   background: #ad302b;
   border-color: #ad302b;
@@ -751,5 +751,35 @@
     padding: 6px 8px;
     font-size: 13px;
     min-height: 42px;
+  }
+}
+.draft-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.draft-tabs a {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  min-height: 40px;
+  border-radius: 7px;
+  background: #e8f2fc;
+  color: #14395b;
+  font-weight: 600;
+  font-size: 14px;
+}
+.draft-tabs a[aria-current] {
+  background: #14395b;
+  color: white;
+}
+@media (max-width: 600px) {
+  .draft-tabs a {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .draft-bulk:has(.primary) button {
+    width: 100%;
   }
 }

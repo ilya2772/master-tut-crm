@@ -1,5 +1,55 @@
 // Keep incomplete edits out of the CRM data, exports and audit trail.
 const prefix = "mt.drafts.v1.";
+export const trashPrefix = "mt.drafts.trash.";
+// Preserve the original storage key and raw payload for every deleted version.
+export function moveDrafts(items, operation) {
+  const transfers = items.map(({ key, storageKey = key, raw }) => ({
+    source: storageKey,
+    raw,
+    destination:
+      operation === "restore"
+        ? key
+        : operation === "trash"
+          ? trashPrefix + Date.now() + "." + crypto.randomUUID() + "." + key
+          : null,
+  }));
+  const written = [];
+  try {
+    if (
+      transfers.some((t) => !t.raw || localStorage.getItem(t.source) !== t.raw)
+    ) {
+      alert(
+        "Список изменился в другой вкладке. Обновите страницу и повторите выбор.",
+      );
+      return false;
+    }
+    const targets = transfers.map((t) => t.destination).filter(Boolean);
+    if (
+      new Set(targets).size !== targets.length ||
+      targets.some((k) => localStorage.getItem(k) !== null)
+    ) {
+      alert(
+        "У формы уже есть черновик или выбрано несколько её версий. Сначала завершите текущую форму или переместите её черновик в корзину, затем восстановите одну версию. Ничего не изменено.",
+      );
+      return false;
+    }
+    // Complete all writes before removing sources, including when storage is full.
+    for (const t of transfers)
+      if (t.destination) {
+        localStorage.setItem(t.destination, t.raw);
+        written.push(t.destination);
+      }
+  } catch {
+    for (const key of written) localStorage.removeItem(key);
+    alert(
+      "Не удалось сохранить изменения. Проверьте доступ и свободное место в браузере.",
+    );
+    return false;
+  }
+  for (const t of transfers) localStorage.removeItem(t.source);
+  window.dispatchEvent(new Event("draft-count-change"));
+  return true;
+}
 const discard = new WeakMap();
 let stopped = false;
 
@@ -7,7 +57,8 @@ export function clearDrafts() {
   stopped = true;
   try {
     for (const key of Object.keys(localStorage))
-      if (key.startsWith(prefix)) localStorage.removeItem(key);
+      if (key.startsWith(prefix) || key.startsWith(trashPrefix))
+        localStorage.removeItem(key);
   } catch {}
 }
 export function completed(form) {
@@ -82,6 +133,10 @@ export function installDrafts(user, path) {
   function connect(form, key) {
     const inputs = fields(form);
     if (!inputs.length) return;
+    let raw;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {}
     const initial = new Map(inputs.map((el) => [el, value(el)]));
     const lines = form.querySelector(".invLines");
     const add = form.querySelector("#invAdd");
@@ -127,7 +182,9 @@ export function installDrafts(user, path) {
       };
       try {
         const created = localStorage.getItem(key) === null;
-        localStorage.setItem(key, JSON.stringify(data));
+        const next = JSON.stringify(data);
+        localStorage.setItem(key, next);
+        raw = next;
         if (created) window.dispatchEvent(new Event("draft-count-change"));
         status("Черновик сохранён");
       } catch {
@@ -156,10 +213,15 @@ export function installDrafts(user, path) {
       (lines || form).dispatchEvent(new Event("input", { bubbles: true }));
     }
     remove.onclick = () => {
-      if (!confirm("Удалить черновик и вернуть исходные значения формы?"))
+      if (
+        !confirm(
+          "Переместить черновик в корзину и вернуть исходные значения формы?",
+        )
+      )
         return;
+      if (!moveDrafts([{ key, raw }], "trash")) return;
       apply(null);
-      clear();
+      note.remove();
     };
     const session = { write, apply, status };
     sessions.set(form, session);
