@@ -1,4 +1,4 @@
-import { installDraftMenu } from "./draft-list.js?v=count1";
+import { installDraftMenu } from "./draft-list.js?v=filter1";
 import { installDrafts, clearDrafts, completed } from "./drafts.js?v=count1";
 import {
   installReturn,
@@ -6,9 +6,9 @@ import {
   resumeLogin,
   restoreScroll,
   reopenCard,
-} from "./return.js?v=list1";
+} from "./return.js?v=filter1";
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=list1";
+import { initPanels } from "./panels.js?v=filter1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -149,7 +149,7 @@ async function show() {
   if (!user) path = "/login";
   else if (!allowed(user.role, path))
     path = user.role === "master" ? "/repairs" : "/";
-  let body;
+  let body, setupFilters;
   if (!user) body = login();
   else if (path === "/drafts") body = "<h1>Черновики</h1>";
   else if (path === "/weekly") body = await weekly();
@@ -190,7 +190,7 @@ async function show() {
         .querySelector('nav a[href="/drafts"]')
         .setAttribute("aria-current", "page");
     }
-    installDraftMenu(user, db, routes, can, path === "/drafts");
+    setupFilters = installDraftMenu(user, db, routes, can, path === "/drafts");
     if (user.role !== "master")
       document
         .querySelector("nav")
@@ -248,10 +248,11 @@ async function show() {
   }
   if (user) installReturn(user, path);
   initPanels();
+  setupFilters?.();
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=list1"),
+      (x) => import("./" + x + ".js?v=filter1"),
     ),
   );
   phoneLayout(path);

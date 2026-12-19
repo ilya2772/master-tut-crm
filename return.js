@@ -178,7 +178,11 @@ export function installReturn(user, path) {
     const open = [...main.querySelectorAll("details")].flatMap((d, i) =>
       d.open ? [i] : [],
     );
-    return { pages, open, y: scrollY };
+    const search = main.querySelector("#draft-search");
+    const draftFilters = search
+      ? { text: search.value, path: main.querySelector("#draft-section").value }
+      : undefined;
+    return { pages, open, y: scrollY, draftFilters };
   }
   // A background tab closing later must not replace the last active view.
   let hiddenSaved = false;
@@ -232,6 +236,7 @@ export function installReturn(user, path) {
   window.addEventListener("scroll", schedule, { passive: true });
   main.addEventListener("click", schedule);
   main.addEventListener("change", schedule);
+  if (path === "/drafts") main.addEventListener("input", schedule);
   main.addEventListener("toggle", schedule, true);
   document.addEventListener("visibilitychange", () => {
     clearTimeout(timer);

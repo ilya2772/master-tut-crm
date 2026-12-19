@@ -392,4 +392,8 @@ export function paginate(list, key) {
     );
   }
   paint();
+  return (firstPage = true) => {
+    if (firstPage) page = 0;
+    paint();
+  };
 }

@@ -657,3 +657,40 @@
   color: #14395b;
   background: #c9e8ff;
 }
+.draft-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) minmax(160px, 1fr) auto auto;
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+}
+.draft-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+#workspace .draft-filters :is(input, select, button) {
+  height: 42px;
+  margin: 0;
+  width: 100%;
+}
+.draft-filters output {
+  color: #425c72;
+  font-size: 14px;
+  align-self: end;
+  padding-bottom: 10px;
+}
+@media (max-width: 760px) {
+  .draft-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .draft-filters label:first-child,
+  .draft-filters output {
+    grid-column: 1/-1;
+  }
+  .draft-filters output {
+    padding: 0;
+  }
+}

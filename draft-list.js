@@ -1,3 +1,4 @@
+import { paginate } from "./panels.js?v=filter1";
 import { draftBase } from "./drafts.js?v=count1";
 
 const names = {
@@ -118,6 +119,7 @@ function readDrafts(user, db, routes, can) {
           key,
           raw,
           section,
+          path,
           time: data.updated || 0,
           ...describe(db, path, key, base, data),
         });
@@ -158,7 +160,7 @@ export function installDraftMenu(user, db, routes, can, showList) {
   const section = document.createElement("section");
   section.className = "card draft-list";
   section.innerHTML =
-    "<table><thead><tr><th>Форма</th><th>Раздел</th><th>Изменено</th><th>Действия</th></tr></thead><tbody></tbody></table>";
+    "<table data-all><thead><tr><th>Форма</th><th>Раздел</th><th>Изменено</th><th>Действия</th></tr></thead><tbody></tbody></table>";
   main.append(section);
   const body = section.querySelector("tbody");
   const date = new Intl.DateTimeFormat("ru-RU", {
@@ -207,4 +209,65 @@ export function installDraftMenu(user, db, routes, can, showList) {
       location.reload();
     };
   }
+  return () => setupFilters(section, items);
+}
+
+function normalize(text) {
+  return text.toLowerCase().replaceAll("ё", "е").trim();
+}
+
+function setupFilters(section, items) {
+  const table = section.querySelector("table");
+  const body = table.tBodies[0];
+  const filters = document.createElement("div");
+  filters.className = "draft-filters";
+  filters.setAttribute("role", "search");
+  filters.innerHTML = `<label>Поиск<input id="draft-search" type="search" placeholder="Название или описание" autocomplete="off"></label>
+    <label>Раздел CRM<select id="draft-section"><option value="">Все разделы</option></select></label>
+    <button type="button">Сбросить</button>
+    <output aria-live="polite"></output>`;
+  section.before(filters);
+  const search = filters.querySelector("input");
+  const select = filters.querySelector("select");
+  const reset = filters.querySelector("button");
+  const status = filters.querySelector("output");
+  const sections = new Map(items.map((item) => [item.path, item.section]));
+  for (const [path, name] of [...sections].sort((a, b) =>
+    a[1].localeCompare(b[1], "ru"),
+  )) {
+    select.add(new Option(name, path));
+  }
+  const saved = history.state?.position?.draftFilters;
+  search.value = saved?.text || "";
+  if (sections.has(saved?.path)) select.value = saved.path;
+  const rows = items.map((item, index) => ({
+    row: body.rows[index],
+    path: item.path,
+    text: normalize([item.title, item.detail, item.section].join(" ")),
+  }));
+  const repaint = paginate(table, "mt.rows./drafts..0");
+  function apply(firstPage = true) {
+    const words = normalize(search.value).split(/\s+/);
+    const matches = rows.filter(
+      (item) =>
+        (!select.value || item.path === select.value) &&
+        words.every((word) => item.text.includes(word)),
+    );
+    body.replaceChildren(...matches.map((item) => item.row));
+    section.hidden = !matches.length;
+    status.textContent = matches.length
+      ? "Найдено " + matches.length + " из " + rows.length
+      : "Ничего не найдено";
+    reset.disabled = !search.value && !select.value;
+    if (matches.length) repaint(firstPage);
+  }
+  search.oninput = () => apply();
+  select.onchange = () => apply();
+  reset.onclick = () => {
+    search.value = "";
+    select.value = "";
+    apply();
+    search.focus();
+  };
+  apply(false);
 }
