@@ -44,7 +44,7 @@ function switcher(tabs, fallback) {
     const url = new URL(location.href);
     url.searchParams.set("panel", selected.id);
     url.hash = "";
-    history.replaceState(null, "", url);
+    history.replaceState(history.state, "", url);
   }
   activate(params.get("panel") || fallback);
 }
@@ -227,6 +227,7 @@ export function initPanels() {
 
 // The report tables share one preference, but keep separate page positions.
 const preferences = new Map();
+
 export function paginate(list, key) {
   const sale = list.matches(".invLines");
   const rows = sale ? list.children : list.tBodies[0]?.rows;
@@ -259,7 +260,11 @@ export function paginate(list, key) {
     picker.value = localStorage.getItem(key) || "10";
   } catch {}
   if (!picker.value) picker.value = "10";
-  let page = 0;
+  const listId = key + "." + (preferences.get(key)?.length || 0);
+  top.dataset.listId = listId;
+  const saved = history.state?.position?.pages[listId];
+  if (saved && !sale) picker.value = saved.size;
+  let page = saved && !sale ? saved.number - 1 : 0;
   const narrow = matchMedia("(max-width: 600px)");
   const bars = [top, bottom].map((bar) => {
     const [first, back, next, last] = bar.querySelectorAll("button");

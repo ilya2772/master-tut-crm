@@ -1,5 +1,10 @@
+import {
+  installReturn,
+  restoreScroll,
+  reopenCard,
+} from "./return.js?v=return1";
 import { phoneLayout } from "./phone.js?v=phone1";
-import { initPanels } from "./panels.js?v=numbers1";
+import { initPanels } from "./panels.js?v=return1";
 import * as inv from "./inventory.js";
 import * as service from "./service.js";
 import {
@@ -220,14 +225,16 @@ async function show() {
       if (+qty.value < +qty.min) qty.value = qty.min;
     });
   }
+  if (user) installReturn(user, path);
   initPanels();
   document.addEventListener("submit", submit);
   await Promise.all(
     ["shell", "inventory-ui", "service-ui"].map(
-      (x) => import("./" + x + ".js?v=numbers1"),
+      (x) => import("./" + x + ".js?v=return1"),
     ),
   );
   phoneLayout(path);
+  if (user && (await restoreScroll())) return;
   if (location.hash)
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
@@ -352,7 +359,7 @@ async function submit(e) {
       import: f.kind === "sales" ? "sales" : "items",
     }[f.action];
     if (panel) dest.searchParams.set("panel", panel);
-    location.assign(dest);
+    if (!reopenCard(dest)) location.assign(dest);
   } catch (err) {
     busy = false;
     alert(err.message);

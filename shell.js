@@ -1,4 +1,4 @@
-import { paginate } from "./panels.js?v=numbers1";
+import { paginate } from "./panels.js?v=return1";
 const rail = document.querySelector("#rail");
 document
   .querySelector("#menu")
@@ -55,7 +55,7 @@ if (analytics) {
       openView(i);
       const url = new URL(location.href);
       url.searchParams.set("view", names[i]);
-      history.replaceState(null, "", url);
+      history.replaceState(history.state, "", url);
     };
     selector.append(button);
   });
