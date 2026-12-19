@@ -791,11 +791,17 @@
   color: #aa3329;
 }
 .draft-tabs button {
+  min-height: 42px;
+}
+.draft-tabs button.primary {
   margin-left: auto;
+  background: #165789;
+  color: white;
+}
+.draft-tabs button:not(.primary) {
   color: #a12121;
   border: 1px solid #dfbaba;
   background: white;
-  min-height: 42px;
 }
 @media (max-width: 600px) {
   .draft-tabs button {

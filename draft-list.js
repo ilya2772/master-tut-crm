@@ -6,7 +6,7 @@ import {
   trashEntry,
   dayMs,
   retentionMs,
-} from "./drafts.js?v=clear1";
+} from "./drafts.js?v=restore1";
 
 const names = {
   goods: "Товар",
@@ -180,23 +180,32 @@ export function installDraftMenu(user, db, routes, can, showList) {
       "beforeend",
       '<p class="muted">Черновики удаляются навсегда через 30 дней после перемещения в корзину.</p>',
     );
+  const restoreAll = document.createElement("button");
   const emptyTrash = document.createElement("button");
   if (trash && removed.length) {
     emptyTrash.type = "button";
     emptyTrash.textContent = "Очистить корзину";
-    emptyTrash.onclick = () => {
+    restoreAll.type = "button";
+    restoreAll.textContent = "Восстановить всё";
+    restoreAll.className = "primary";
+    const applyAll = (operation) => {
       const current = readDrafts(user, db, routes, can, true);
       if (!current) return alert("Браузер заблокировал доступ к черновикам.");
       if (!current.length) return location.reload();
-      changeDrafts(current, "purge", true);
+      changeDrafts(current, operation, true);
     };
-    tabs.append(emptyTrash);
+    restoreAll.onclick = () => applyAll("restore");
+    emptyTrash.onclick = () => applyAll("purge");
+    tabs.append(restoreAll, emptyTrash);
   }
   const deadlines = new Map();
   function updateClock(now) {
     const valid = removed.filter((item) => item.time + retentionMs > now);
     tabs.children[1].textContent = "Корзина (" + valid.length + ")";
-    if (!valid.length) emptyTrash.remove();
+    if (!valid.length) {
+      restoreAll.remove();
+      emptyTrash.remove();
+    }
     for (const item of valid) {
       const label = deadlines.get(item);
       if (!label) continue;
@@ -306,6 +315,14 @@ function changeDrafts(items, operation, all = false) {
       all
         ? `Очистить корзину? Все черновики этого профиля в корзине (${items.length}), включая скрытые фильтрами, будут удалены навсегда. Восстановление невозможно.`
         : "Удалить навсегда " + target + "? Восстановление будет невозможно.",
+    )
+  )
+    return;
+  if (
+    all &&
+    operation === "restore" &&
+    !confirm(
+      `Восстановить все черновики из корзины (${items.length})? В «Активные» вернутся и записи, скрытые фильтрами.`,
     )
   )
     return;
