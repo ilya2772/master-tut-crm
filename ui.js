@@ -1,4 +1,4 @@
-const head="", withBusinessDate=(db,f)=>f(),businessTime=()=>Date.parse("2027-03-18T09:00:00Z");
+const head="", withBusinessDate=(db,f)=>f(),businessTime=Date.now;
 const h = (v) =>
   String(v ?? "")
     .replaceAll("&", "&amp;")

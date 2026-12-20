@@ -20,7 +20,7 @@ const branches = ["Гончарная, 2", "Якубовского, 23"],
   ],
   carriers = ["БелМаршрут", "Груз Линия", "Вручную"];
 const day = (n = 0) =>
-  new Date(Date.parse('2027-03-18T09:00:00Z') + 10800000 + n * 86400000).toISOString().slice(0, 10);
+  new Date(Date.now() + 10800000 + n * 86400000).toISOString().slice(0, 10);
 const check = (x, msg = "Проверьте заполнение полей") => {
   if (!x) throw Error(msg);
 };
@@ -115,7 +115,7 @@ export function seed(db, demo) {
   );
 }
 const minskNow = () =>
-  new Date(Date.parse('2027-03-18T09:00:00Z') + 10800000).toISOString().slice(0, 16);
+  new Date(Date.now() + 10800000).toISOString().slice(0, 16);
 function plan(db, r, f) {
   const d = date(f.date),
     time = text(f.time),
@@ -775,7 +775,7 @@ export function render({ db, path, q = {}, user }) {
             transactions
               .reverse()
               .map((t) => [
-                e(t.date),
+                e(t.date) + (t.time ? " " + e(t.time) : ""),
                 e(t.ref),
                 e(t.category),
                 branches[t.branch],

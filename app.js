@@ -1,8 +1,9 @@
-import {record,reverse,panel,confirmStock} from "./controls.js?v=100";
+import { startClock, stampEntries } from "./clock.js?v=msk1";
+import {record,reverse,panel,confirmStock} from "./controls.js?v=msk1";
 import { serviceTools } from "./service-tools.js?v=review1";
 import { actionName, describeEvent } from "./journal.js?v=review1";
 import { ticket, purchaseHint, recommendations } from "./ticket.js?v=review1";
-import { installDraftMenu } from "./draft-list.js?v=review1";
+import { installDraftMenu } from "./draft-list.js?v=msk1";
 import {
   installDrafts,
   clearDrafts,
@@ -18,8 +19,8 @@ import {
 } from "./return.js?v=review1";
 import { phoneLayout } from "./phone.js?v=phone1";
 import { initPanels } from "./panels.js?v=review1";
-import * as inv from "./inventory.js?v=shift21";
-import * as service from "./service.js?v=ops20";
+import * as inv from "./inventory.js?v=msk1";
+import * as service from "./service.js?v=msk1";
 import {
   layout,
   check,
@@ -33,14 +34,14 @@ import {
   columns,
   readRows,
   loginFields,
-} from "./ui.js?v=100";
+} from "./ui.js?v=msk1";
 import {
   load,
   save,
   reset,
   logout,
   loginSession,
-} from "./storage.js?v=review1";
+} from "./storage.js?v=msk1";
 import { installFinder } from "./finder.js?v=review1";
 const guest = { id: "guest", name: "Гость демо", role: "manager" };
 const params = new URLSearchParams(location.search);
@@ -99,7 +100,7 @@ async function add(d, f, role) {
 }
 function login() {
   return (
-    '<section><span class="mode">Учебная CRM · 18 марта 2027</span><h1>Вход в мастерскую</h1><p>50 товаров, продажи, ремонты и закупки. Для быстрого знакомства войдите без пароля.</p><form method="post">' +
+    '<section><span class="mode">Учебная CRM</span><h1>Вход в мастерскую</h1><p>50 товаров, продажи, ремонты и закупки. Для быстрого знакомства войдите без пароля.</p><form method="post">' +
     loginFields(true) +
     '<button class="primary">' +
     (db.users.length ? "Войти" : "Создать учебный профиль") +
@@ -211,6 +212,11 @@ async function show() {
     " · Мастер Тут";
   document.body.replaceChildren(...doc.body.childNodes);
   document.body.dataset.path = path;
+  startClock(
+    document.querySelector(user ? "#top .mode" : "#auth .mode"),
+    user ? "Демо" : "Учебная CRM",
+    path === "/schedule" && !q.date && document.querySelector(".sr-form [name=date]"),
+  );
   if (user) {
     document
       .querySelector("nav")
@@ -469,6 +475,7 @@ async function submit(e) {
       to = "/login";
     } else {
       check(can(user.role, path), "Недостаточно прав");
+      const instant = Date.now();
       if (path === "/team") {
         check(["master", "manager"].includes(f.role), "Проверьте роль");
         if (f.action === "add") await add(d, f, f.role);
@@ -484,10 +491,11 @@ async function submit(e) {
       } else if(path==="/audit" && f.action==="confirmStock")confirmStock(d,user);
       else if(path==="/audit" && f.action==="reverse")reverse(d,user,f);
       else to = section(path).act({ db: d, path, user, f }) || path;
-      record(db,d,user,path,f);
+      stampEntries(db, d, instant);
+      record(db, d, user, path, f, instant);
       d.audit.unshift(
         [
-          new Date().toLocaleString("ru-RU"),
+          new Date(instant).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }),
           user.name,
           routes[path],
           actionName(f),

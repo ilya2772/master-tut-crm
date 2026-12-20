@@ -239,6 +239,7 @@ export function installDraftMenu(user, db, routes, can, showList) {
   main.append(section);
   const body = section.querySelector("tbody");
   const date = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow",
     dateStyle: "short",
     timeStyle: "short",
   });

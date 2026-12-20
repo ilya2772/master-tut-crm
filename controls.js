@@ -11,7 +11,7 @@ const tables = [
   "suppliers",
   "unmet",
 ];
-export function record(before, db, user, path, f) {
+export function record(before, db, user, path, f, instant = Date.now()) {
   if (
     ![
       "/sales",
@@ -43,7 +43,7 @@ export function record(before, db, user, path, f) {
   const docs = (db.postings ??= []);
   docs.push({
     id: String(docs.length + 1),
-    time: new Date().toISOString(),
+    time: new Date(instant).toISOString(),
     actor: user.name,
     path,
     action: f.operation || f.action,
@@ -156,7 +156,7 @@ export function panel(db, h, health) {
           " · " +
           h(d.actor) +
           " · " +
-          new Date(d.time).toLocaleString("ru-RU") +
+          new Date(d.time).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) +
           (c ? " · отменено" : "") +
           "</summary>" +
           d.changes
@@ -186,7 +186,7 @@ export function panel(db, h, health) {
             )
             .join("") +
           (c
-            ? "<p>" + h([c.id, c.actor, c.time, c.reason].join(" · ")) + "</p>"
+            ? "<p>" + h([c.id, c.actor, new Date(c.time).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }), c.reason].join(" · ")) + "</p>"
             : conflict(db, d) ||
               '<form method="post"><input type="hidden" name="id" value="' +
                 d.id +

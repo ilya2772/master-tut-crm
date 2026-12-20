@@ -12,7 +12,7 @@ const branches = ["Гончарная, 2", "Якубовского, 23"],
     receive: "Приёмка",
   };
 const today = (offset = 0) =>
-  new Date(Date.parse('2027-03-18T09:00:00Z') + 10800000 + offset * 86400000)
+  new Date(Date.now() + 10800000 + offset * 86400000)
     .toISOString()
     .slice(0, 10);
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
@@ -947,7 +947,7 @@ function journal(db, byId, list) {
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 500)
       .map((m) => [
-        e(m.date),
+        e(m.date) + (m.time ? " " + e(m.time) : ""),
         link(byId.get(m.productId)),
         types[m.type] || e(m.type),
         branches[m.branch],
@@ -1226,7 +1226,7 @@ export function render({ db, path, q = {} }) {
           sales.map((m) => {
             let left = -m.qty - (returned.get(m.id) || 0);
             return [
-              e(m.date) +
+              e(m.date) + (m.time ? " " + e(m.time) : "") +
                 "<small>" +
                 e(m.ref) +
                 "</small>" +

@@ -1,3 +1,5 @@
+import { alignDemo } from "./clock.js?v=msk1";
+
 // Keep the session separate from the shared, persistent demo data.
 const sessionKey = "master-tut-active";
 const legacyKey = "master-tut-pages-20270318-v22";
@@ -53,6 +55,11 @@ export async function reset() {
   sessionStorage.removeItem(sessionKey);
   sessionStorage.removeItem(legacyKey);
 }
+async function sample() {
+  const response = await fetch("./demo.json");
+  if (!response.ok) throw new Error("Не удалось загрузить учебные данные.");
+  return response.json();
+}
 export async function load() {
   const stored = await snapshot();
   revision = stored?.revision ?? null;
@@ -64,18 +71,29 @@ export async function load() {
       .stream()
       .pipeThrough(new DecompressionStream("gzip"));
     const data = await new Response(stream).json();
+    alignDemo(data, await sample());
     await save(data);
     sessionStorage.removeItem(legacyKey);
     return data;
   }
   sessionStorage.removeItem(legacyKey);
-  if (stored?.data)
+  if (stored?.data) {
+    if (!stored.data.calendarStart) {
+      alignDemo(stored.data, await sample());
+      try {
+        await commit(stored.data);
+      } catch (error) {
+        if ((await snapshot())?.revision !== revision) return load();
+        throw error;
+      }
+    }
     return { ...stored.data, active: sessionStorage.getItem(sessionKey) };
+  }
   sessionStorage.removeItem(sessionKey);
-  const response = await fetch("./demo.json");
-  if (!response.ok) throw new Error("Не удалось загрузить учебные данные.");
+  const data = await sample();
+  alignDemo(data, data);
   return {
-    ...(await response.json()),
+    ...data,
     users: [],
     audit: [],
     profiles: {},

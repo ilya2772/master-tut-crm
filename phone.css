@@ -923,14 +923,20 @@ body:has(#finder[open]) {
     height: 42px;
   }
 }
+#top .mode {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  #top .mode {
+    white-space: normal;
+    text-align: center;
+    max-width: 125px;
+    line-height: 1.15;
+  }
+}
 @media (max-width: 420px) {
   #top .mode {
-    font-size: 0;
-    padding: 0;
-  }
-  #top .mode::before {
-    content: "Демо";
-    font-size: 11px;
+    font-size: 10px;
     padding: 2px;
   }
   #finder {
