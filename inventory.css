@@ -84,6 +84,24 @@
 .inv td:has(.invForm) {
   overflow: visible;
 }
+.inv td details:has(input[name="action"][value="confirm"]) > .invForm {
+  margin: 8px 0 0;
+  gap: 8px;
+}
+.inv td details:has(input[name="action"][value="confirm"]) > .invForm > button {
+  width: 100%;
+  padding: 9px 6px;
+  min-height: 40px;
+  border-radius: 8px;
+}
+.inv td details > .invForm:has(input[name="action"][value="cancel"]) > button {
+  background: white;
+  color: #46586b;
+  border: 1px solid #cad7e4;
+}
+.inv td details > .invForm:has(input[name="action"][value="cancel"]) > button:hover {
+  background: #edf5fc;
+}
 @media (max-width: 850px) {
   .invMetrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
