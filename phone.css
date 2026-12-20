@@ -25,7 +25,8 @@
   #rail {
     top: 52px;
     width: 100%;
-    padding: 0 10px 8px;
+    --rail-padding: 10px;
+    padding-bottom: 8px;
     overscroll-behavior: contain;
   }
   #rail .brand {

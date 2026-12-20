@@ -57,7 +57,7 @@ function layout({ session, user, path, version, demo, db }, body) {
     )
     .join("");
   let content = user
-    ? `<aside id="rail"><div class="brand">Master тут</div><nav>${links}</nav></aside><div id="workspace"><header id="top"><button id="menu" aria-label="Меню">☰</button><span class="mode">${demo && db?.demoDays ? "Демо · " + withBusinessDate(db, () => new Date(businessTime() + 10800000).toISOString().slice(0, 10)) : demo ? "Демо · учебные данные" : "Рабочая база"}</span><div class="who">${h(user.name)} · ${roles[user.role]}</div><form method="post" action="/logout"><button>Выйти</button></form></header><main>${body}</main></div>`
+    ? `<aside id="rail"><div class="brand">Mastertut</div><nav>${links}</nav></aside><div id="workspace"><header id="top"><button id="menu" aria-label="Меню">☰</button><span class="mode">${demo && db?.demoDays ? "Демо · " + withBusinessDate(db, () => new Date(businessTime() + 10800000).toISOString().slice(0, 10)) : demo ? "Демо · учебные данные" : "Рабочая база"}</span><div class="who">${h(user.name)} · ${roles[user.role]}</div><form method="post" action="/logout"><button>Выйти</button></form></header><main>${body}</main></div>`
     : `<main id="auth">${brand}${body}</main>`;
   content = content.replace(/<form\b[^>]*>/gi, (tag) =>
     /method\s*=\s*["']?post/i.test(tag)
