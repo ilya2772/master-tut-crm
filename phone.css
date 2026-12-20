@@ -26,7 +26,7 @@
     top: 52px;
     width: 100%;
     padding: 0 10px 8px;
-    overscroll-behavior: contain;
+    overscroll-behavior: none contain;
   }
   #rail .brand {
     height: 52px;
@@ -895,7 +895,7 @@ body:has(#finder[open]) {
 }
 .finder-results {
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none contain;
 }
 .finder-results a {
   display: grid;

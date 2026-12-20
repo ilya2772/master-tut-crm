@@ -36,6 +36,11 @@
   --rule: #dbe3eb;
   --muted: #526478;
 }
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
 body {
   margin: 0;
   color: var(--ink);
@@ -58,7 +63,9 @@ a:hover {
   position: fixed;
   inset: 0 auto 0 0;
   width: 222px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-x: none;
   background: var(--nav);
   color: white;
   padding: 0 12px 20px;
