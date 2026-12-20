@@ -84,7 +84,7 @@
     margin-bottom: 6px;
   }
   .compact-page :is(.row, form.invForm, .sr-form) {
-    gap: 6px;
+    gap: var(--action-gap);
     margin: 4px 0;
   }
   .compact-page :is(form.invForm, .sr-form) label,
@@ -364,8 +364,8 @@
   .compact-page #panel-ship .phone-fold summary {
     padding: 6px 0;
   }
-  .compact-page #panel-ship .sr-form {
-    gap: 4px;
+  #panel-edit form.invForm > button {
+    width: 100%;
   }
   .compact-page #panel-ship .sr-form label {
     flex-basis: 120px;
@@ -495,9 +495,17 @@
   }
 }
 @media (max-width: 350px) {
+  body[data-path="/sales"] .compact-page {
+    padding-top: 4px;
+  }
+  body[data-path="/goods"] .compact-page h1 {
+    margin-bottom: 0;
+  }
+  body[data-path="/goods"] .compact-page > p:has(> a[href]) {
+    margin-block: 0;
+  }
   #workspace .compact-page form.invForm:has(input[value="goods"]) {
     margin-block: 0;
-    row-gap: 4px;
   }
   body[data-path="/goods"] #workspace main section:has(input[value="goods"]) {
     padding-block: 5px;
@@ -597,10 +605,16 @@
 }
 .draft-list td:last-child button:not(.primary) {
   color: #98342e;
-  background: transparent;
+  background: white;
+  border-color: #dfbaba;
 }
-.draft-list td:last-child button {
-  margin: 2px 0;
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--action-gap);
+}
+.draft-actions button {
+  flex: 1 1 130px;
 }
 .continued-draft {
   scroll-margin-top: 78px;
@@ -695,7 +709,7 @@
 .draft-bulk {
   display: flex;
   align-items: center;
-  gap: 6px 14px;
+  gap: var(--action-gap);
   flex-wrap: wrap;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--rule);
@@ -736,7 +750,7 @@
 }
 @media (max-width: 600px) {
   .draft-bulk {
-    gap: 4px 8px;
+    gap: var(--action-gap);
   }
   .draft-bulk label {
     flex-basis: 100%;
@@ -754,7 +768,7 @@
 .draft-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--action-gap);
   margin: 10px 0;
 }
 .draft-tabs a {
@@ -1045,7 +1059,7 @@ body[data-path="/audit"] td p {
 }
 .day-step {
   display: flex;
-  gap: 4px;
+  gap: var(--action-gap);
   align-self: flex-end;
 }
 .day-step button {
@@ -1147,9 +1161,6 @@ body[data-path="/audit"] td p {
     border-bottom: 0;
   }
 }
-.validate-import {
-  margin: 6px 6px 6px 0;
-}
 .import-result {
   padding: 8px 10px;
   background: #e9f6f1;
@@ -1177,7 +1188,7 @@ body[data-path="/audit"] td p {
   body[data-path="/"] main .invAction {
     display: grid;
     grid-template-columns: 36% minmax(0, 1fr) 28%;
-    gap: 4px;
+    gap: 4px var(--action-gap);
     align-items: center;
   }
   #workspace .invAction .pick-total {

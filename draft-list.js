@@ -276,7 +276,9 @@ export function installDraftMenu(user, db, routes, can, showList) {
       dateCell.append(label, deadline);
       deadlines.set(item, label);
     }
-    const actions = row.insertCell();
+    const actions = document.createElement("div");
+    actions.className = "draft-actions";
+    row.insertCell().append(actions);
     actions.innerHTML =
       '<button class="primary" type="button">Продолжить</button> <button type="button">Удалить</button>';
     const [resume, remove] = actions.children;

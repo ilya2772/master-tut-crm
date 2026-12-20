@@ -16,8 +16,8 @@ html {
   margin: 0 0 8px;
 }
 .compact-page :is(.row, .invForm, p, .page-tools) {
-  margin: 7px 0;
-  gap: 8px;
+  margin: 8px 0;
+  gap: var(--action-gap);
 }
 .compact-page :is(section, .card) {
   padding: 14px;
@@ -25,7 +25,7 @@ html {
 }
 .compact-page .section-nav {
   display: flex;
-  gap: 5px;
+  gap: var(--action-gap);
   flex-wrap: wrap;
   margin: 8px 0 12px;
 }
@@ -38,6 +38,10 @@ html {
   color: white;
   background: #14395b;
   border-color: #14395b;
+}
+.compact-page form.invForm + form.invForm,
+.compact-page form.sr-form + form.sr-form {
+  margin-top: var(--action-gap);
 }
 .compact-page .page-tools {
   justify-content: flex-end;
@@ -64,7 +68,7 @@ html {
 }
 .compact-page td form.invForm {
   margin: 0;
-  gap: 4px;
+  gap: var(--action-gap);
 }
 .compact-page td form.invForm label {
   flex-basis: 68px;
@@ -139,7 +143,7 @@ body[data-path="/purchases"] .compact-page th:last-child {
     font-size: 17px;
   }
   .compact-page .section-nav {
-    gap: 4px;
+    gap: var(--action-gap);
     margin: 6px 0 8px;
   }
   .section-nav button {
@@ -151,7 +155,7 @@ body[data-path="/purchases"] .compact-page th:last-child {
     padding: 9px;
   }
   .compact-page :is(.row, form.invForm, .sr-form) {
-    gap: 6px;
+    gap: var(--action-gap);
     margin: 5px 0;
   }
   .compact-page :is(form.invForm, .sr-form) label {

@@ -3,7 +3,7 @@ import {record,reverse,panel,confirmStock} from "./controls.js?v=msk1";
 import { serviceTools } from "./service-tools.js?v=review1";
 import { actionName, describeEvent } from "./journal.js?v=review1";
 import { ticket, purchaseHint, recommendations } from "./ticket.js?v=review1";
-import { installDraftMenu } from "./draft-list.js?v=msk1";
+import { installDraftMenu } from "./draft-list.js?v=buttons1";
 import {
   installDrafts,
   clearDrafts,

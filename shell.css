@@ -33,6 +33,7 @@
   --ink: #102238;
   --nav: #14395b;
   --red: #dd191d;
+  --action-gap: 8px;
   --rule: #dbe3eb;
   --muted: #526478;
 }
@@ -148,6 +149,9 @@ a:hover {
   white-space: nowrap;
   color: var(--muted);
 }
+#top form {
+  flex-shrink: 0;
+}
 #menu {
   display: none;
 }
@@ -219,6 +223,8 @@ input[type="radio"] {
 }
 button,
 .btn {
+  border-radius: 8px;
+  white-space: normal;
   font-weight: 610;
   cursor: pointer;
   display: inline-flex;
@@ -236,11 +242,9 @@ button:disabled {
   cursor: default;
 }
 .primary {
-  border: 0;
+  border-color: transparent;
   background: var(--red);
   color: white;
-  border-radius: 28px;
-  padding: 11px 20px;
 }
 .primary:hover {
   background: #ba1018;
@@ -288,6 +292,28 @@ article {
   align-items: center;
   flex-wrap: wrap;
   margin: 10px 0;
+}
+main form:has(> button:is([value="reverse"], [value="import"])) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--action-gap);
+}
+main form:has(> button[value="import"]) > label {
+  flex-basis: 100%;
+  min-width: 0;
+}
+main form:has(> button[value="import"]) > button {
+  flex: 1 1 145px;
+  max-width: 240px;
+}
+main form:has(> input[name="action"]:is([value="cancel"], [value="cancelTrip"], [value="archive"])) > button {
+  background: white;
+  color: #46586b;
+  border: 1px solid #cad7e4;
+}
+main form:has(> input[name="action"]:is([value="cancel"], [value="cancelTrip"], [value="archive"])) > button:hover {
+  background: #edf5fc;
 }
 form.row,
 .toolbar {
