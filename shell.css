@@ -73,7 +73,7 @@ a:hover {
   letter-spacing: -1px;
 }
 #rail .brand {
-  margin: 0 8px;
+  justify-content: center;
 }
 #rail .brand svg {
   background: white;
