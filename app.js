@@ -34,7 +34,7 @@ import {
   columns,
   readRows,
   loginFields,
-} from "./ui.js?v=msk1";
+} from "./ui.js?v=brand1";
 import {
   load,
   save,
