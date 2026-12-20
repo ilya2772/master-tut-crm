@@ -604,8 +604,6 @@
 }
 .continued-draft {
   scroll-margin-top: 78px;
-  outline: 2px solid #4986ac;
-  outline-offset: 3px;
   border-radius: 6px;
 }
 @media (min-width: 851px) {
@@ -910,8 +908,6 @@ body:has(#finder[open]) {
 }
 .finder-results a:is(:hover, :focus-visible) {
   background: #e8f4ff;
-  outline: 2px solid #1265a4;
-  outline-offset: -2px;
 }
 .finder-results span {
   font-size: 13px;
