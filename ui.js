@@ -47,7 +47,7 @@ const can = (role, path) =>
     ? !["/team", "/audit", "/exchange", "/finance"].includes(path)
     : ["/clients", "/repairs", "/schedule", "/delivery"].includes(path));
 const brand =
-  '<div class="brand"><svg width="35" height="35" viewBox="0 0 46 46"><path d="M3 19 20 4q3-2.7 6 0l17 15v20q0 4-4 4H7q-4 0-4-4Z" fill="#dd191d"/><path d="M28 13c-5.8-1-10.6 3.9-9.2 9.5L9 32.2l5 5 9.7-9.7A7.8 7.8 0 0 0 33 18l-5.2 5.2-4.9-1.3-1.3-4.2Z" fill="white"/></svg>Мастер Тут · 1.0.0</div>';
+  '<div class="brand"><svg width="35" height="35" viewBox="0 0 46 46"><path d="M3 19 20 4q3-2.7 6 0l17 15v20q0 4-4 4H7q-4 0-4-4Z" fill="#dd191d"/><path d="M28 13c-5.8-1-10.6 3.9-9.2 9.5L9 32.2l5 5 9.7-9.7A7.8 7.8 0 0 0 33 18l-5.2 5.2-4.9-1.3-1.3-4.2Z" fill="white"/></svg>Мастер Тут</div>';
 function layout({ session, user, path, version, demo, db }, body) {
   const links = Object.entries(routes)
     .map(([url, title], i) =>
@@ -57,7 +57,7 @@ function layout({ session, user, path, version, demo, db }, body) {
     )
     .join("");
   let content = user
-    ? `<aside id="rail"><div class="brand">Mastertut</div><nav>${links}</nav></aside><div id="workspace"><header id="top"><button id="menu" aria-label="Меню">☰</button><span class="mode">${demo && db?.demoDays ? "Демо · " + withBusinessDate(db, () => new Date(businessTime() + 10800000).toISOString().slice(0, 10)) : demo ? "Демо · учебные данные" : "Рабочая база"}</span><div class="who">${h(user.name)} · ${roles[user.role]}</div><form method="post" action="/logout"><button>Выйти</button></form></header><main>${body}</main></div>`
+    ? `<aside id="rail">${brand}<nav>${links}</nav></aside><div id="workspace"><header id="top"><button id="menu" aria-label="Меню">☰</button><span class="mode">${demo && db?.demoDays ? "Демо · " + withBusinessDate(db, () => new Date(businessTime() + 10800000).toISOString().slice(0, 10)) : demo ? "Демо · учебные данные" : "Рабочая база"}</span><div class="who">${h(user.name)} · ${roles[user.role]}</div><form method="post" action="/logout"><button>Выйти</button></form></header><main>${body}</main></div>`
     : `<main id="auth">${brand}${body}</main>`;
   content = content.replace(/<form\b[^>]*>/gi, (tag) =>
     /method\s*=\s*["']?post/i.test(tag)
